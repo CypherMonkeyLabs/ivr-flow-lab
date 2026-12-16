@@ -1,363 +1,480 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CypherCX IVR Flow Lab · free learning lab</title>
-<meta name="description" content="A free, open-source lab to watch a caller walk through an IVR: menus, queues, agents, callback and voicemail.">
-<style>
-  :root{--ink:#3b3358;--muted:#6f6690;--card:rgba(255,255,255,.82);--edge:#c9bdf0;--hot:#ff8fc4}
-  *{box-sizing:border-box}
-  html,body{margin:0;padding:0}
-  body{font-family:"Segoe UI",Inter,system-ui,-apple-system,Roboto,sans-serif;color:var(--ink);min-height:100vh;
-    background:
-      radial-gradient(900px 500px at 0% 0%, #ffe0f0 0%, transparent 60%),
-      radial-gradient(900px 500px at 100% 0%, #d9ecff 0%, transparent 60%),
-      radial-gradient(900px 600px at 50% 100%, #e3ffe9 0%, transparent 60%),
-      linear-gradient(135deg,#fff9fd,#f7fbff 50%,#fffdf2);}
-  header{padding:22px 24px 8px;text-align:center}
-  h1{margin:0;font-size:clamp(26px,4vw,40px);letter-spacing:-.5px;
-     background:linear-gradient(90deg,#ff7ab8,#ffb36b,#e6c93c,#5fd39a,#5aa9ff,#a27bff);
-     -webkit-background-clip:text;background-clip:text;color:transparent}
-  .rb{display:inline-block;width:.9em;height:.9em;border-radius:50%;vertical-align:-.08em;background:conic-gradient(#ff9ecb,#ffc98f,#fff08a,#9df0bd,#9fd0ff,#c7b2ff,#ff9ecb);box-shadow:0 0 0 3px #fff,0 4px 10px rgba(160,130,220,.3)}
-  .sub{color:var(--muted);margin-top:6px;font-size:15px}
-  .badges{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
-  .badge{font-size:12px;padding:4px 10px;border-radius:999px;background:#fff;border:1px solid #eadffd;color:var(--muted)}
-  main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;padding:14px 20px 28px;max-width:1400px;margin:0 auto}
-  @media (max-width:980px){main{grid-template-columns:1fr}}
-  .panel{background:var(--card);border:1px solid #efe6ff;border-radius:22px;box-shadow:0 10px 30px rgba(160,130,220,.12)}
-  .stage{position:relative;overflow:hidden;padding:8px}
-  svg{width:100%;height:auto;display:block}
-  .edge{fill:none;stroke:var(--edge);stroke-width:3;stroke-linecap:round;transition:stroke .3s,stroke-width .3s}
-  .edge.on{stroke:url(#hotEdge);stroke-width:6}
-  .edge-label{font-size:12.5px;fill:#6d5fa0;font-weight:700;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
-  .node rect{stroke:#fff;stroke-width:3;filter:drop-shadow(0 4px 8px rgba(150,120,210,.18));transition:all .25s}
-  .node text{font-size:15px;font-weight:700;fill:var(--ink);pointer-events:none}
-  .node .kind{font-size:11px;font-weight:600;fill:#7a6fa3;letter-spacing:.6px}
-  .node.visited rect{stroke:#b9a6ff}
-  .node.active rect{stroke:var(--hot);stroke-width:5;filter:drop-shadow(0 0 14px rgba(255,143,196,.75))}
-  .node.clickable{cursor:pointer}
-  .edge.optional,.edge-label.optional{opacity:0;transition:opacity .3s}
-  .edge.optional.on,.edge-label.optional.on{opacity:1}
-  .caller{transition:transform .7s cubic-bezier(.5,0,.2,1)}
-  aside{display:flex;flex-direction:column;gap:14px}
-  .card{padding:16px}
-  h2{font-size:15px;margin:0 0 10px;color:#5b4f86;letter-spacing:.3px}
-  .phone{background:linear-gradient(160deg,#fff,#fdf3ff);border-radius:18px;border:1px solid #f0e4ff;padding:12px}
-  .screen{background:linear-gradient(135deg,#eaf7ff,#fff0f8);border-radius:12px;padding:10px 12px;min-height:70px;font-size:14px;line-height:1.4;border:1px solid #e6f0ff}
-  .screen small{color:#8a5a7a}
-  .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-  button.key,button.act{border:0;border-radius:14px;padding:10px 6px;font-size:18px;font-weight:700;color:var(--ink);cursor:pointer;
-    background:linear-gradient(160deg,#ffffff,#f3ecff);box-shadow:0 3px 0 #e2d6fb,0 6px 14px rgba(160,130,220,.15);transition:transform .08s}
-  button.key:active,button.act:active{transform:translateY(2px)}
-  button.key:disabled,button.act:disabled{opacity:.35;cursor:default}
-  button.key small{display:block;font-size:9px;font-weight:600;color:#8b80ad;letter-spacing:1px}
-  .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
-  button.act{font-size:14px;padding:10px}
-  .a1{background:linear-gradient(160deg,#ffe3f1,#ffd0e6)!important}
-  .a2{background:linear-gradient(160deg,#dff3ff,#cfe9ff)!important}
-  .a3{background:linear-gradient(160deg,#e2ffe9,#d0f7da)!important}
-  .a4{background:linear-gradient(160deg,#fff6cf,#ffefb0)!important}
-  ol#path{margin:0;padding-left:22px;font-size:14px;line-height:1.6}
-  ol#path li span{color:var(--muted);font-size:12px}
-  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
-  .stat{border-radius:14px;padding:8px 4px}
-  .stat b{display:block;font-size:20px}
-  .stat small{color:var(--muted);font-size:11px}
-  .s1{background:#ffd6e8}.s2{background:#d4f8e2}.s3{background:#d6ecff}
-  .legend{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:12px}
-  .legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:4px;vertical-align:-2px;border:1px solid #fff}
-  footer{text-align:center;color:var(--muted);font-size:12px;padding:0 16px 24px}
-  footer a{color:#7b62d9}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CypherCX IVR Flow Lab</title>
+  <style>
+    :root {
+      --ink: #24314a;
+      --muted: #68748a;
+      --card: rgba(255, 255, 255, .94);
+      --line: #d8e0f0;
+      --pink: #f7b9c8;
+      --yellow: #ffe69a;
+      --mint: #b9ead9;
+      --blue: #b9d8f7;
+      --lavender: #d9c8f4;
+      --peach: #ffd1ae;
+      --accent: #5d70e9;
+      --route: #ed6d91;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: Inter, ui-rounded, "Segoe UI", system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 8% 12%, rgba(255, 215, 225, .95), transparent 24rem),
+        radial-gradient(circle at 92% 18%, rgba(210, 238, 255, .95), transparent 26rem),
+        linear-gradient(135deg, #fffaf1 0%, #f6fbff 48%, #fdf2fb 100%);
+    }
+    button, [role="button"] { font: inherit; }
+    .shell { max-width: 1180px; margin: 0 auto; padding: 18px; }
+    header {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 14px 18px; margin-bottom: 14px; border: 1px solid rgba(216,224,240,.9);
+      border-radius: 18px; background: var(--card); box-shadow: 0 10px 30px rgba(95,116,168,.10);
+    }
+    h1 { margin: 0; font-size: clamp(1.25rem, 3vw, 1.75rem); letter-spacing: -.03em; }
+    .stats { display: flex; gap: 8px; flex-wrap: wrap; }
+    .stat {
+      min-width: 82px; text-align: center; border-radius: 12px; padding: 8px 10px;
+      background: #f5f7fd; border: 1px solid var(--line);
+    }
+    .stat strong { display: block; color: var(--accent); font-size: 1.15rem; }
+    .stat span { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 14px; }
+    .map-card, .phone {
+      border: 1px solid rgba(216,224,240,.9); border-radius: 18px;
+      background: var(--card); box-shadow: 0 10px 30px rgba(95,116,168,.10);
+    }
+    .map-card { min-height: 620px; padding: 12px; overflow: hidden; }
+    .map { position: relative; width: 720px; margin: 0 auto; height: 596px; min-height: 596px; transform-origin: top left; }
+    .node {
+      position: absolute; z-index: 3; width: 138px; min-height: 54px;
+      display: flex; align-items: center; justify-content: center; text-align: center;
+      border: 2px solid var(--line); border-radius: 14px; background: #fff;
+      color: var(--ink); padding: 8px; font-weight: 750; font-size: .78rem;
+      box-shadow: 0 5px 14px rgba(95,116,168,.10); cursor: default;
+      transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+    }
+    .node.reachable { cursor: pointer; border-color: #aab9df; }
+    .node.reachable:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(95,116,168,.16); }
+    .node.current { border-color: var(--route); background: #fff6fa; box-shadow: 0 0 0 5px rgba(237,109,145,.12), 0 8px 18px rgba(95,116,168,.16); }
+    .node[data-node="incoming"] { background: var(--blue); }
+    .node[data-node="welcome"] { background: #e5efff; }
+    .node[data-node="menu"] { background: var(--lavender); }
+    .node[data-node="billing_queue"], .node[data-node="billing_agents"] { background: #e4cceF; }
+    .node[data-node="sales_queue"], .node[data-node="sales_agents"] { background: var(--peach); }
+    .node[data-node="support_queue"], .node[data-node="tech_agents"] { background: var(--mint); }
+    .node[data-node="hours_location"] { background: var(--yellow); }
+    .node[data-node="callback"] { background: #ffe0a8; }
+    .node[data-node="voicemail"] { background: #d9eff8; }
+    .node[data-node="ended"] { background: #ffd8df; }
+    .marker {
+      position: absolute; z-index: 5; width: 34px; height: 34px;
+      display: grid; place-items: center; border-radius: 50%; background: #fff;
+      border: 2px solid var(--route); box-shadow: 0 5px 12px rgba(95,116,168,.18);
+      font-size: 20px; transform: translate(-50%, -50%); transition: left .55s ease, top .55s ease;
+    }
+    .routes { position: absolute; left: 0; top: 0; z-index: 1; width: 720px; height: 546px; }
+    .route { fill: none; stroke: #cbd4e8; stroke-width: 3; stroke-linecap: round; }
+    .route.active { stroke: var(--route); stroke-width: 5; filter: drop-shadow(0 2px 2px rgba(237,109,145,.16)); }
+    .phone { padding: 14px; height: fit-content; }
+    .prompt {
+      min-height: 94px; padding: 12px; border-radius: 12px; border: 1px solid var(--line);
+      background: linear-gradient(135deg, #fff 0%, #f7f9ff 100%);
+    }
+    .prompt small { color: var(--muted); display: block; margin-bottom: 5px; }
+    #promptText { font-weight: 800; line-height: 1.35; }
+    .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+    .key {
+      min-height: 48px; border: 1px solid var(--line); border-radius: 12px;
+      background: #fff; color: var(--ink); font-size: 1.05rem; font-weight: 850;
+      cursor: pointer; box-shadow: 0 3px 8px rgba(95,116,168,.08);
+    }
+    .key:disabled { opacity: .38; cursor: not-allowed; box-shadow: none; }
+    .key.valid { background: #fff0f5; border-color: #eaa0b5; }
+    .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .controls button {
+      min-height: 42px; border: 1px solid var(--line); border-radius: 11px;
+      background: #fff; color: var(--ink); font-weight: 800; cursor: pointer;
+    }
+    .controls .primary { background: var(--accent); color: #fff; border-color: var(--accent); grid-column: span 2; }
+    #waitBtn { background: #fff7dc; }
+    #resetBtn { background: #f7f0ff; }
+    .path {
+      margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px;
+    }
+    .path h2 { font-size: .85rem; margin: 0 0 7px; }
+    #callerPath { list-style: none; margin: 0; padding: 0; max-height: 140px; overflow-y: auto; }
+    #callerPath li { padding: 5px 7px; margin-bottom: 5px; border-radius: 8px; background: #f7f9fd; font-size: .78rem; }
+    #callerPath li strong { color: var(--accent); }
+    @media (max-width: 820px) {
+      .shell { padding: 10px; }
+      header { align-items: flex-start; }
+      .layout { grid-template-columns: 1fr; }
+      .phone { order: -1; }
+      .map-card { min-height: 570px; overflow-x: auto; }
+      .map { width: 720px; min-height: 546px; }
+      .controls { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
 </head>
 <body>
-<header>
-  <h1><span class="rb" aria-hidden="true"></span> CypherCX IVR Flow Lab</h1>
-  <div class="sub">Call in, press keys, and watch your caller walk through menus, the queue, an agent, callback or voicemail.</div>
-  <div class="badges"><span class="badge">Free learning lab</span><span class="badge">Open source · MIT</span><span class="badge">Synthetic demo flow · no real calls or customer data</span><span class="badge">Runs fully in your browser</span></div>
-</header>
-<main>
-  <section class="panel stage" aria-label="IVR call flow diagram">
-    <svg id="flow" viewBox="0 0 1000 625" role="img" aria-label="IVR call flow"></svg>
-  </section>
-  <aside>
-    <div class="panel card">
-      <h2>📞 Softphone</h2>
-      <div class="phone">
-        <div class="screen" id="screen" aria-live="polite">Press <b>Start call</b> to dial the demo contact center.</div>
-        <div class="keys" id="keys"></div>
-        <div class="acts">
-          <button class="act a3" id="start">▶ Start call</button>
-          <button class="act a1" id="auto">✨ Auto demo</button>
-          <button class="act a2" id="wait">⏳ Wait in queue</button>
-          <button class="act a4" id="reset">↺ Reset</button>
+  <main class="shell">
+    <header>
+      <h1>CypherCX IVR Flow Lab</h1>
+      <div class="stats" aria-label="Session statistics">
+        <div class="stat"><strong id="callsStat">0</strong><span>Calls</span></div>
+        <div class="stat"><strong id="keysStat">0</strong><span>Key presses</span></div>
+        <div class="stat"><strong id="completedStat">0</strong><span>Completed</span></div>
+      </div>
+    </header>
+
+    <div class="layout">
+      <section class="map-card" aria-label="Synthetic IVR call-flow map">
+        <div class="map" id="map">
+          <svg class="routes" viewBox="0 0 720 546" preserveAspectRatio="none" aria-hidden="true">
+            <path id="r-incoming-welcome" class="route" d="M355 72 C355 95,355 105,355 118"/>
+            <path id="r-welcome-menu" class="route" d="M355 174 C355 198,355 210,355 224"/>
+            <path id="r-menu-billing_queue" class="route" d="M320 278 C250 278,165 278,165 312"/>
+            <path id="r-menu-support_queue" class="route" d="M355 278 C355 292,355 300,355 312"/>
+            <path id="r-menu-sales_queue" class="route" d="M390 278 C460 278,545 278,545 312"/>
+            <path id="r-menu-hours_location" class="route" d="M320 252 C200 252,85 252,85 312"/>
+            <path id="r-billing_queue-billing_agents" class="route" d="M165 366 C165 392,165 404,165 418"/>
+            <path id="r-sales_queue-sales_agents" class="route" d="M545 366 C545 392,545 404,545 418"/>
+            <path id="r-support_queue-tech_agents" class="route" d="M355 366 C355 392,355 404,355 418"/>
+            <path id="r-billing_queue-callback" class="route" d="M165 366 C110 390,85 404,85 450"/>
+            <path id="r-sales_queue-callback" class="route" d="M545 366 C600 390,625 404,625 450"/>
+            <path id="r-support_queue-voicemail" class="route" d="M355 366 C355 395,355 420,355 450"/>
+            <path id="r-billing_agents-ended" class="route" d="M165 472 C210 472,260 512,290 512"/>
+            <path id="r-sales_agents-ended" class="route" d="M545 472 C500 472,450 512,420 512"/>
+            <path id="r-tech_agents-ended" class="route" d="M355 472 C355 492,355 502,355 512"/>
+            <path id="r-hours_location-ended" class="route" d="M85 366 C85 420,290 512,290 512"/>
+            <path id="r-callback-ended" class="route" d="M625 504 C520 504,450 512,420 512"/>
+            <path id="r-support_queue-callback" class="route" d="M424 350 C520 350,625 380,625 488"/>
+            <path id="r-billing_queue-voicemail" class="route" d="M130 366 C110 400,85 440,85 488"/>
+            <path id="r-sales_queue-voicemail" class="route" d="M545 366 C545 430,300 470,154 505"/>
+            <path id="r-voicemail-ended" class="route" d="M355 504 C355 504,355 512,355 512"/>
+          </svg>
+
+          <div class="node" data-node="incoming" style="left:286px;top:18px">Incoming call</div>
+          <div class="node" data-node="welcome" style="left:286px;top:120px">Welcome greeting</div>
+          <div class="node" data-node="menu" style="left:286px;top:226px">Main menu<br>1 balance · 2 billing · 3 support · 4 sales</div>
+
+          <div class="node" data-node="billing_queue" style="left:96px;top:312px">Billing queue</div>
+          <div class="node" data-node="support_queue" style="left:286px;top:312px">Tech-support queue</div>
+          <div class="node" data-node="sales_queue" style="left:476px;top:312px">Sales queue</div>
+
+          <div class="node" data-node="billing_agents" style="left:96px;top:418px">Billing agents</div>
+          <div class="node" data-node="tech_agents" style="left:286px;top:418px">Tech agents</div>
+          <div class="node" data-node="sales_agents" style="left:476px;top:418px">Sales agents</div>
+
+          <div class="node" data-node="hours_location" style="left:16px;top:226px">Balance · hours &amp; location</div>
+          <div class="node" data-node="callback" style="left:556px;top:488px">Callback booked</div>
+          <div class="node" data-node="voicemail" style="left:16px;top:488px">Voicemail</div>
+          <div class="node" data-node="ended" style="left:286px;top:512px">Call ended</div>
+
+          <div class="marker" id="callerMarker" aria-hidden="true" style="left:417px;top:48px">🙂</div>
         </div>
-      </div>
+      </section>
+
+      <aside class="phone" aria-label="Softphone panel">
+        <div class="prompt" aria-live="polite" aria-atomic="true">
+          <small id="promptLabel">Softphone ready</small>
+          <div id="promptText">Press Start call to begin.</div>
+        </div>
+        <div class="keypad" aria-label="Telephone keypad">
+          <button class="key" data-key="1" disabled>1</button>
+          <button class="key" data-key="2" disabled>2</button>
+          <button class="key" data-key="3" disabled>3</button>
+          <button class="key" data-key="4" disabled>4</button>
+          <button class="key" data-key="5" disabled>5</button>
+          <button class="key" data-key="6" disabled>6</button>
+          <button class="key" data-key="7" disabled>7</button>
+          <button class="key" data-key="8" disabled>8</button>
+          <button class="key" data-key="9" disabled>9</button>
+          <button class="key" data-key="*" disabled>*</button>
+          <button class="key" data-key="0" disabled>0</button>
+          <button class="key" data-key="#" disabled>#</button>
+        </div>
+        <div class="controls">
+          <button id="startBtn" class="primary">Start call</button>
+          <button id="demoBtn">Auto demo</button>
+          <button id="waitBtn" disabled>Wait in queue</button>
+          <button id="resetBtn">Reset</button>
+        </div>
+        <div class="path">
+          <h2>Caller path</h2>
+          <ol id="callerPath" aria-label="Caller route history"></ol>
+        </div>
+      </aside>
     </div>
-    <div class="panel card">
-      <h2>🧭 Caller path</h2>
-      <ol id="path"><li><span>No call yet.</span></li></ol>
-    </div>
-    <div class="panel card">
-      <h2>📊 Session stats</h2>
-      <div class="stats">
-        <div class="stat s1"><b id="stCalls">0</b><small>calls</small></div>
-        <div class="stat s2"><b id="stKeys">0</b><small>key presses</small></div>
-        <div class="stat s3"><b id="stDone">0</b><small>completed</small></div>
-      </div>
-    </div>
-    <div class="panel card">
-      <h2>🎨 Legend</h2>
-      <div class="legend">
-        <span><i style="background:#d6ecff"></i>Entry / end</span>
-        <span><i style="background:#e6dcff"></i>Menu</span>
-        <span><i style="background:#fff6bf"></i>Queue</span>
-        <span><i style="background:#d4f8e2"></i>Agent</span>
-        <span><i style="background:#ffe3cc"></i>Self-service</span>
-        <span><i style="background:#ffd6e8"></i>Callback / voicemail</span>
-      </div>
-    </div>
-  </aside>
-</main>
-<footer>
-  CypherCX IVR Flow Lab by <a href="https://github.com/CypherMonkeyLabs">CypherMonkeyLabs</a> · a free lab for learning contact-center call flows ·
-  <a href="https://github.com/CypherMonkeyLabs/ivr-flow-lab">source on GitHub</a>
-</footer>
-<script>
-// ---------- Flow definition (synthetic demo) ----------
-const NW = 170, NH = 62;
-const NODES = {
-  start:    {x:15,  y:70,  label:"📞 Incoming call",   kind:"ENTRY",        fill:"#d6ecff"},
-  welcome:  {x:15,  y:210, label:"Welcome greeting",   kind:"PROMPT",       fill:"#f3d9ff"},
-  main:     {x:15,  y:350, label:"Main menu",          kind:"MENU",         fill:"#e6dcff"},
-  balance:  {x:290, y:70,  label:"Balance readout",    kind:"SELF-SERVICE", fill:"#ffe3cc"},
-  billq:    {x:290, y:190, label:"Billing queue",      kind:"QUEUE",        fill:"#fff6bf"},
-  support:  {x:290, y:350, label:"Support menu",       kind:"MENU",         fill:"#e6dcff"},
-  salesq:   {x:290, y:490, label:"Sales queue",        kind:"QUEUE",        fill:"#fff6bf"},
-  callback: {x:560, y:20,  label:"Callback booked",    kind:"CALLBACK",     fill:"#ffd6e8"},
-  billagt:  {x:560, y:190, label:"Billing agent",      kind:"AGENT",        fill:"#d4f8e2"},
-  techq:    {x:560, y:300, label:"Tech support queue", kind:"QUEUE",        fill:"#fff6bf"},
-  hours:    {x:560, y:400, label:"Hours & location",   kind:"SELF-SERVICE", fill:"#ffe3cc"},
-  salesagt: {x:560, y:490, label:"Sales agent",        kind:"AGENT",        fill:"#d4f8e2"},
-  bye:      {x:815, y:110, label:"👋 Call ended",      kind:"END",          fill:"#d6ecff"},
-  techagt:  {x:815, y:300, label:"Tech agent",         kind:"AGENT",        fill:"#d4f8e2"},
-  voicemail:{x:815, y:490, label:"Voicemail",          kind:"VOICEMAIL",    fill:"#ffd6e8"},
-};
-const FLOW = {
-  start:   { auto: "welcome", say: "Ringing… connecting you to the CypherCX demo line." },
-  welcome: { auto: "main", say: "“Thanks for calling the CypherCX demo contact center.”" },
-  main:    { say: "Main menu:<br>1 Balance · 2 Billing · 3 Support · 4 Sales · 0 Repeat", keys: { "1":"balance", "2":"billq", "3":"support", "4":"salesq", "0":"main" } },
-  balance: { say: "“Your demo balance is $42.00.”<br>9 Back to main menu · * End call", keys: { "9":"main", "*":"bye" }, done:true },
-  billq:   { say: "“Please hold for billing.”<br>⏳ Press <b>Wait in queue</b> · 1 Book a callback · 2 Leave a voicemail", keys: { "1":"callback", "2":"voicemail" }, queue: { agent:"billagt", patience:"voicemail" } },
-  support: { say: "Support menu:<br>1 Tech support · 2 Hours & location · 9 Main menu", keys: { "1":"techq", "2":"hours", "9":"main" } },
-  salesq:  { say: "“Please hold for sales.”<br>⏳ Press <b>Wait in queue</b> · 1 Book a callback · 2 Leave a voicemail", keys: { "1":"callback", "2":"voicemail" }, queue: { agent:"salesagt", patience:"voicemail" } },
-  techq:   { say: "“Please hold for tech support.”<br>⏳ Press <b>Wait in queue</b> · 1 Book a callback · 2 Leave a voicemail", keys: { "1":"callback", "2":"voicemail" }, queue: { agent:"techagt", patience:"voicemail" } },
-  hours:   { say: "“We are open 8 AM to 8 PM, every day (demo).”<br>9 Back to support · * End call", keys: { "9":"support", "*":"bye" }, done:true },
-  billagt: { say: "👩‍💼 “Billing, this is a demo agent. How can I help?”<br>* End call", keys: { "*":"bye" }, done:true },
-  salesagt:{ say: "🧑‍💼 “Sales, this is a demo agent. How can I help?”<br>* End call", keys: { "*":"bye" }, done:true },
-  techagt: { say: "🛠️ “Tech support, this is a demo agent. How can I help?”<br>* End call", keys: { "*":"bye" }, done:true },
-  callback:{ say: "📲 “We’ll call you back at your demo number.”<br>Call ended. Press Start call to try again.", end:true },
-  voicemail:{ say: "📭 “No agents are free. Please leave a message after the tone.”<br>Call ended. Press Start call to try again.", end:true },
-  bye:     { say: "👋 Thanks for calling. Call ended. Press Start call to try again.", end:true },
-};
-// [from, to, label, route] route: "h" horizontal curve, "v" vertical curve
-const EDGES = [
-  ["start","welcome","", "v"],["welcome","main","", "v"],
-  ["main","balance","1", "side"],["main","billq","2", "side"],["main","support","3", "h"],["main","salesq","4", "side"],
-  ["billq","billagt","agent free", "h"],
-  ["support","techq","1", "side"],["support","hours","2", "side"],
-  ["techq","techagt","agent free", "h"],
-  ["salesq","salesagt","agent free", "h"],
-  // exits that only appear (highlighted) once the caller uses them, to keep the map readable
-  ["billq","callback","1", "up", true],["techq","callback","1", "up", true],["salesq","callback","1", "laneL", true],
-  ["billq","voicemail","2", "laneR", true],["techq","voicemail","2", "down", true],["salesq","voicemail","2", "under", true],
-  ["balance","bye","*", "h", true],["billagt","bye","*", "side", true],["techagt","bye","*", "side", true],
-  ["salesagt","bye","*", "laneR", true],["hours","bye","*", "side", true],
-  ["balance","main","9", "side", true],["support","main","9", "h", true],["hours","support","9", "side", true],
-];
+  </main>
 
-// ---------- State ----------
-let current = null, visited = [], edgesOn = [], log = [];
-let stats = { calls: 0, keys: 0, done: 0 };
-let autoTimer = null, waitCount = {};
+  <script>
+    const nodes = {
+      incoming: { x: 355, y: 72, label: "Incoming call" },
+      welcome: { x: 355, y: 174, label: "Welcome greeting" },
+      menu: { x: 355, y: 280, label: "Main menu" },
+      billing_queue: { x: 165, y: 339, label: "Billing queue" },
+      support_queue: { x: 355, y: 339, label: "Tech-support queue" },
+      sales_queue: { x: 545, y: 339, label: "Sales queue" },
+      billing_agents: { x: 165, y: 445, label: "Billing agents" },
+      tech_agents: { x: 355, y: 445, label: "Tech agents" },
+      sales_agents: { x: 545, y: 445, label: "Sales agents" },
+      hours_location: { x: 85, y: 252, label: "Balance · hours & location" },
+      callback: { x: 625, y: 515, label: "Callback booked" },
+      voicemail: { x: 85, y: 515, label: "Voicemail" },
+      ended: { x: 355, y: 520, label: "Call ended" }
+    };
+    const state = {
+      current: null,
+      calls: 0,
+      keys: 0,
+      completed: 0,
+      queueWaits: 0,
+      previous: null,
+      demoRunning: false
+    };
+    const promptText = document.getElementById("promptText");
+    const promptLabel = document.getElementById("promptLabel");
+    const marker = document.getElementById("callerMarker");
+    const waitBtn = document.getElementById("waitBtn");
+    const callerPath = document.getElementById("callerPath");
+    const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-// ---------- Draw ----------
-const svg = document.getElementById("flow");
-const NS = "http://www.w3.org/2000/svg";
-function el(tag, attrs = {}, text) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
-const cx = id => NODES[id].x + NW / 2, cy = id => NODES[id].y + NH / 2;
-function edgeGeom(a, b, route) {
-  const A = NODES[a], B = NODES[b];
-  const P = (x, y) => x + "," + y;
-  if (route === "v") { const x1 = cx(a), y1 = A.y + NH, y2 = B.y; return { d: "M"+P(x1,y1)+" L"+P(x1,y2), lx: x1 + 14, ly: (y1+y2)/2 + 4 }; }
-  if (route === "h") { // facing horizontal edges
-    let x1, x2;
-    if (B.x >= A.x + NW) { x1 = A.x + NW; x2 = B.x; } else { x1 = A.x; x2 = B.x + NW; }
-    const y1 = cy(a), y2 = cy(b), m = (x1 + x2) / 2;
-    return { d: "M"+P(x1,y1)+" C"+P(m,y1)+" "+P(m,y2)+" "+P(x2,y2), lx: m, ly: (y1 + y2) / 2 - 7 };
-  }
-  if (route === "side") { // leave a's side, travel in the gutter, enter b's side
-    const right = cx(b) > cx(a);
-    const x1 = right ? A.x + NW : A.x, x2 = right ? B.x : B.x + NW;
-    const y1 = cy(a), y2 = cy(b), m = (x1 + x2) / 2;
-    return { d: "M"+P(x1,y1)+" C"+P(m,y1)+" "+P(m,y2)+" "+P(x2,y2), lx: m + (right ? 0 : 0), ly: (y1 + y2) / 2 - 7 };
-  }
-  if (route === "up") { // top of a to bottom of b
-    const x1 = cx(a), y1 = A.y, x2 = cx(b), y2 = B.y + NH, m = (y1 + y2) / 2;
-    return { d: "M"+P(x1,y1)+" C"+P(x1,m)+" "+P(x2,m)+" "+P(x2,y2), lx: (x1 + x2) / 2 + 12, ly: m };
-  }
-  if (route === "down") { // bottom of a to top of b
-    const x1 = cx(a), y1 = A.y + NH, x2 = cx(b), y2 = B.y, m = (y1 + y2) / 2;
-    return { d: "M"+P(x1,y1)+" C"+P(x1,m)+" "+P(x2,m)+" "+P(x2,y2), lx: (x1+x2)/2, ly: m };
-  }
-  if (route === "under") { // dip below the row so the line is not hidden behind a node in between
-    const x1 = cx(a), y1 = A.y + NH, x2 = cx(b), y2 = B.y + NH, lane = y1 + 62;
-    return { d: "M"+P(x1,y1)+" C"+P(x1,lane)+" "+P(x2,lane)+" "+P(x2,y2), lx: (x1 + x2) / 2, ly: lane - 8 };
-  }
-  if (route === "laneL") { // down into the bottom lane, across, up into b
-    const x1 = cx(a), y1 = A.y + NH, x2 = B.x, y2 = cy(b), lane = 575;
-    return { d: "M"+P(x1,y1)+" C"+P(x1,lane)+" "+P(x2-40,lane)+" "+P(x2-40,(lane+y2)/2)+" S"+P(x2-10,y2)+" "+P(x2,y2), lx: (x1 + x2) / 2, ly: lane - 5 };
-  }
-  if (route === "laneR") { // right side of a, through right gutter, to b
-    const x1 = A.x + NW, y1 = cy(a), lane = 992;
-    if (b === "voicemail") { const x2 = B.x + NW, y2 = cy(b); return { d: "M"+P(x1,y1)+" C"+P(lane,y1)+" "+P(lane,y2)+" "+P(x2,y2), lx: lane - 30, ly: (y1+y2)/2 }; }
-    const x2 = cx(b), y2 = B.y + NH; return { d: "M"+P(x1,y1)+" C"+P(lane,y1)+" "+P(lane,y2+60)+" "+P(x2,y2), lx: lane - 30, ly: (y1+y2)/2 };
-  }
-  return { d: "", lx: 0, ly: 0 };
-}
-function draw() {
-  svg.innerHTML = "";
-  const defs = el("defs");
-  const g = el("linearGradient", { id: "hotEdge", x1: "0", y1: "0", x2: "1", y2: "1" });
-  g.appendChild(el("stop", { offset: "0", "stop-color": "#ff8fc4" }));
-  g.appendChild(el("stop", { offset: "1", "stop-color": "#8f7bff" }));
-  defs.appendChild(g); svg.appendChild(defs);
-  EDGES.forEach(([a, b, lab, route, opt]) => {
-    const e = edgeGeom(a, b, route);
-    svg.appendChild(el("path", { d: e.d, class: "edge" + (opt ? " optional" : ""), id: "e-"+a+"-"+b }));
-    if (lab) svg.appendChild(el("text", { x: e.lx, y: e.ly, class: "edge-label" + (opt ? " optional" : ""), "text-anchor": "middle", id: "l-"+a+"-"+b }, lab));
-  });
-  for (const id in NODES) {
-    const n = NODES[id];
-    const grp = el("g", { class: "node", id: "n-"+id, transform: "translate("+n.x+","+n.y+")" });
-    grp.appendChild(el("rect", { width: NW, height: NH, rx: 16, fill: n.fill }));
-    grp.appendChild(el("text", { x: NW / 2, y: 25, "text-anchor": "middle", class: "kind" }, n.kind));
-    grp.appendChild(el("text", { x: NW / 2, y: 46, "text-anchor": "middle" }, n.label));
-    grp.addEventListener("click", () => clickNode(id));
-    svg.appendChild(grp);
-  }
-  const caller = el("g", { class: "caller", id: "caller", transform: "translate(-100,-100)" });
-  caller.appendChild(el("circle", { r: 17, fill: "#fff", stroke: "#ff8fc4", "stroke-width": 3 }));
-  caller.appendChild(el("text", { "text-anchor": "middle", y: 6, "font-size": 18 }, "🙂"));
-  svg.appendChild(caller);
-}
-function paint() {
-  for (const id in NODES) {
-    const g = document.getElementById("n-"+id);
-    g.classList.toggle("visited", visited.includes(id));
-    g.classList.toggle("active", id === current);
-    g.classList.toggle("clickable", !!current && nextFromClick(id) !== null);
-  }
-  svg.querySelectorAll(".edge").forEach(e => e.classList.remove("on"));
-  svg.querySelectorAll(".edge-label").forEach(e => e.classList.remove("on"));
-  edgesOn.forEach(([a, b]) => { const e = document.getElementById("e-"+a+"-"+b); if (e) e.classList.add("on"); const l = document.getElementById("l-"+a+"-"+b); if (l) l.classList.add("on"); });
-  const c = document.getElementById("caller");
-  if (current) { const n = NODES[current]; c.setAttribute("transform", "translate("+(n.x + NW/2)+","+(n.y < 30 ? n.y + NH + 16 : n.y - 15)+")"); }
-  else c.setAttribute("transform", "translate(-100,-100)");
-}
+    function setPrompt(label, text) {
+      promptLabel.textContent = label;
+      promptText.textContent = text;
+    }
 
-// ---------- Engine ----------
-const screen = document.getElementById("screen");
-const clean = s => s.replace(/^[^\p{L}\p{N}]+/u, "").trim();
-function say(html) { screen.innerHTML = html; }
-function addLog(text, note) { log.push({ text, note }); renderLog(); }
-function renderLog() {
-  const ol = document.getElementById("path");
-  ol.innerHTML = log.length ? log.map(l => "<li>"+l.text+(l.note ? " <span>· "+l.note+"</span>" : "")+"</li>").join("") : "<li><span>No call yet.</span></li>";
-}
-function renderStats() { stCalls.textContent = stats.calls; stKeys.textContent = stats.keys; stDone.textContent = stats.done; }
-function go(next, note) {
-  const from = current;
-  if (from && from !== next) edgesOn.push([from, next]);
-  current = next; visited.push(next);
-  addLog(clean(NODES[next].label), note);
-  const st = FLOW[next];
-  say(st.say);
-  paint(); renderKeys();
-  if (st.auto) { setTimeout(() => { if (current === next) go(st.auto, "auto"); }, 900); }
-  if (st.end || st.done) { stats.done++; renderStats(); }
-}
-function startCall() {
-  stopAuto(); svg.querySelectorAll(".edge-label").forEach(l => { if (l.id.endsWith("-voicemail")) l.textContent = "2"; }); current = null; visited = []; edgesOn = []; log = []; waitCount = {};
-  stats.calls++; renderStats();
-  go("start", "dial");
-}
-function press(k) {
-  if (!current) { say("Press <b>Start call</b> first."); return; }
-  const st = FLOW[current];
-  if (st.end) { say(st.say); return; }
-  if (!st.keys || !(k in st.keys)) { stats.keys++; renderStats(); say(st.say + "<br><small>Key <b>" + k + "</b> isn’t used here.</small>"); return; }
-  stats.keys++; renderStats();
-  const next = st.keys[k];
-  if (next === current) { addLog(clean(NODES[current].label), "pressed " + k + " · repeat"); say(st.say); return; }
-  go(next, "pressed " + k);
-}
-function waitInQueue() {
-  if (!current || !FLOW[current].queue) { say(current ? FLOW[current].say + "<br><small>You’re not in a queue.</small>" : "Press <b>Start call</b> first."); return; }
-  const q = FLOW[current].queue;
-  waitCount[current] = (waitCount[current] || 0) + 1;
-  if (waitCount[current] >= 2) { go(q.agent, "agent answered"); return; }
-  addLog(clean(NODES[current].label), "still waiting · position 2");
-  say("🎵 Hold music… you’re in line. Press <b>Wait in queue</b> again, or 1 for a callback.");
-}
-function nextFromClick(id) {
-  if (!current) return null;
-  const st = FLOW[current];
-  if (st.end) return null;
-  if (st.keys) for (const k in st.keys) if (st.keys[k] === id && id !== current) return { type: "key", k };
-  if (st.queue && id === st.queue.agent) return { type: "wait" };
-  return null;
-}
-function clickNode(id) { const n = nextFromClick(id); if (!n) return; stopAuto(); if (n.type === "key") press(n.k); else { waitInQueue(); } }
-function reset() { stopAuto(); current = null; visited = []; edgesOn = []; log = []; waitCount = {}; say("Press <b>Start call</b> to dial the demo contact center."); paint(); renderKeys(); renderLog(); }
+    function updateStats() {
+      document.getElementById("callsStat").textContent = state.calls;
+      document.getElementById("keysStat").textContent = state.keys;
+      document.getElementById("completedStat").textContent = state.completed;
+    }
 
-// ---------- Keypad ----------
-const KEYS = [["1",""],["2","ABC"],["3","DEF"],["4","GHI"],["5","JKL"],["6","MNO"],["7","PQRS"],["8","TUV"],["9","WXYZ"],["*",""],["0","+"],["#",""]];
-function renderKeys() {
-  const box = document.getElementById("keys"); box.innerHTML = "";
-  const st = current ? FLOW[current] : null;
-  KEYS.forEach(([k, sub]) => {
-    const b = document.createElement("button"); b.className = "key"; b.innerHTML = k + "<small>" + (sub || "&nbsp;") + "</small>";
-    b.disabled = !(st && st.keys && k in st.keys); b.setAttribute("aria-label", "Key " + k);
-    b.onclick = () => { stopAuto(); press(k); }; box.appendChild(b);
-  });
-  document.getElementById("wait").disabled = !(st && st.queue);
-}
-document.addEventListener("keydown", e => { if (/^[0-9*#]$/.test(e.key)) { stopAuto(); press(e.key); } });
+    function logStep(label, key = "") {
+      const li = document.createElement("li");
+      li.innerHTML = key ? `<strong>${key}</strong> — ${label}` : label;
+      callerPath.appendChild(li);
+      callerPath.scrollTop = callerPath.scrollHeight;
+    }
 
-// ---------- Auto demo ----------
-function autoDemo() {
-  startCall();
-  const steps = [["key","3"], ["key","1"], ["wait"], ["wait"], ["key","*"]];
-  let i = 0;
-  const tick = () => {
-    if (i >= steps.length) { autoTimer = null; return; }
-    const s = steps[i++];
-    if (s[0] === "key") press(s[1]); else waitInQueue();
-    autoTimer = setTimeout(tick, 1700);
-  };
-  autoTimer = setTimeout(tick, 2600);
-}
-function stopAuto() { if (autoTimer) clearTimeout(autoTimer); autoTimer = null; }
+    function validKeys() {
+      if (state.current === "menu") return ["1", "2", "3", "4"];
+      if (["billing_queue", "sales_queue", "support_queue"].includes(state.current)) return ["1", "2"];
+      return [];
+    }
 
-document.getElementById("start").onclick = startCall;
-document.getElementById("auto").onclick = autoDemo;
-document.getElementById("wait").onclick = () => { stopAuto(); waitInQueue(); };
-document.getElementById("reset").onclick = reset;
+    function reachables() {
+      if (!state.current) return [];
+      if (state.current === "incoming") return ["welcome"];
+      if (state.current === "welcome") return ["menu", "hours_location"];
+      if (state.current === "menu") return ["billing_queue", "support_queue", "sales_queue", "hours_location"];
+      if (state.current === "billing_queue") return ["billing_agents", "callback", "voicemail"];
+      if (state.current === "sales_queue") return ["sales_agents", "callback", "voicemail"];
+      if (state.current === "support_queue") return ["tech_agents", "callback", "voicemail"];
+      if (["billing_agents", "sales_agents", "tech_agents"].includes(state.current)) return ["ended"];
+      if (["callback", "voicemail", "hours_location"].includes(state.current)) return ["ended"];
+      return [];
+    }
 
-draw(); renderKeys(); renderLog(); renderStats();
-window.ivrLab = { startCall, press, waitInQueue, reset, autoDemo, state: () => ({ current, visited: [...visited], log: [...log] }) };
-</script>
+    function updateKeypad() {
+      const valid = validKeys();
+      document.querySelectorAll(".key").forEach(button => {
+        const enabled = valid.includes(button.dataset.key);
+        button.disabled = !enabled;
+        button.classList.toggle("valid", enabled);
+        button.setAttribute("aria-label", enabled ? `Press ${button.dataset.key}` : `${button.dataset.key} unavailable`);
+      });
+      waitBtn.disabled = !["billing_queue", "sales_queue", "support_queue"].includes(state.current);
+    }
+
+    function clearRoutes() {
+      document.querySelectorAll(".route").forEach(route => route.classList.remove("active"));
+    }
+
+    function setRoute(from, to) {
+      if (!from) return;
+      const route = document.getElementById(`r-${from}-${to}`);
+      if (route) route.classList.add("active");
+    }
+
+    function moveTo(nodeName, key = "") {
+      if (state.current === nodeName) return;
+      state.previous = state.current;
+      setRoute(state.current, nodeName);
+      state.current = nodeName;
+      document.querySelectorAll(".node").forEach(node => node.classList.remove("current"));
+      const el = document.querySelector(`[data-node="${nodeName}"]`);
+      if (el) el.classList.add("current");
+      const position = nodes[nodeName];
+      marker.style.left = `${position.x + 62}px`;
+      marker.style.top = `${position.y - 24}px`;
+      updateReachability();
+      updateKeypad();
+
+      const prompts = {
+        incoming: ["Incoming call", "A synthetic caller is connected."],
+        welcome: ["Welcome greeting", "Welcome to CypherCX. Please listen to your options."],
+        menu: ["Main menu", "Press 1 for balance, 2 for billing, 3 for support, or 4 for sales."],
+        billing_queue: ["Billing queue", "You are in the billing queue. Wait once to hold, then wait again for an agent. Press 1 to callback or 2 for voicemail."],
+        sales_queue: ["Sales queue", "You are in the sales queue. Wait once to hold, then wait again for an agent. Press 1 to callback or 2 for voicemail."],
+        support_queue: ["Tech-support queue", "You are in the tech-support queue. Wait once to hold, then wait again for an agent. Press 1 to callback or 2 for voicemail."],
+        billing_agents: ["Billing agent", "A billing agent answers the call."],
+        sales_agents: ["Sales agent", "A sales agent answers the call."],
+        tech_agents: ["Tech agent", "A technical support agent answers the call."],
+        hours_location: ["Hours & location", "The center is open 24/7. Demo location: CypherCX Learning District."],
+        callback: ["Callback booked", "A callback is confirmed. The demo will call back shortly."],
+        voicemail: ["Voicemail", "Please leave a voicemail after the tone."],
+        ended: ["Call ended", "The call has ended. Reset or start a new call."]
+      };
+      setPrompt(prompts[nodeName][0], prompts[nodeName][1]);
+      logStep(key ? `${nodes[nodeName].label}` : nodes[nodeName].label, key);
+      if (nodeName === "ended") {
+        state.completed += 1;
+        updateStats();
+      }
+    }
+
+    function updateReachability() {
+      const reachable = reachables();
+      document.querySelectorAll(".node").forEach(node => {
+        node.classList.toggle("reachable", reachable.includes(node.dataset.node));
+      });
+    }
+
+    function startCall() {
+      if (state.demoRunning) return;
+      clearRoutes();
+      callerPath.replaceChildren();
+      state.queueWaits = 0;
+      state.current = null;
+      state.previous = null;
+      state.calls += 1;
+      updateStats();
+      moveTo("incoming");
+      setTimeout(() => {
+        if (state.current === "incoming") moveTo("welcome");
+      }, 350);
+      setTimeout(() => {
+        if (state.current === "welcome") moveTo("menu");
+      }, 850);
+    }
+
+    function pressKey(key) {
+      if (!validKeys().includes(key)) return;
+      state.keys += 1;
+      updateStats();
+      if (state.current === "menu") {
+        const branches = { "1": "billing_queue", "2": "billing_queue", "3": "support_queue", "4": "sales_queue" };
+        if (key === "1") moveTo("hours_location", "1");
+        else moveTo(branches[key], key);
+        state.queueWaits = 0;
+      } else if (["billing_queue", "sales_queue", "support_queue"].includes(state.current)) {
+        if (key === "1") moveTo("callback", "1");
+        if (key === "2") moveTo("voicemail", "2");
+      }
+    }
+
+    function waitInQueue() {
+      if (!["billing_queue", "sales_queue", "support_queue"].includes(state.current)) return;
+      state.queueWaits += 1;
+      if (state.queueWaits === 1) {
+        setPrompt("Holding", "First wait complete — still holding in the queue.");
+        logStep("Wait 1: still holding");
+      } else {
+        const agent = state.current === "billing_queue" ? "billing_agents"
+          : state.current === "sales_queue" ? "sales_agents" : "tech_agents";
+        moveTo(agent);
+      }
+    }
+
+    function reset() {
+      state.demoRunning = false;
+      state.current = null;
+      state.previous = null;
+      state.queueWaits = 0;
+      clearRoutes();
+      callerPath.replaceChildren();
+      document.querySelectorAll(".node").forEach(node => node.classList.remove("current", "reachable"));
+      marker.style.left = "417px";
+      marker.style.top = "48px";
+      setPrompt("Softphone ready", "Press Start call to begin.");
+      updateKeypad();
+    }
+
+    async function autoDemo() {
+      if (state.demoRunning) return;
+      reset();
+      document.getElementById("demoBtn").disabled = true;
+      startCall();
+      state.demoRunning = true;
+      await sleep(1200);
+      if (state.current !== "menu") return finishDemo();
+      pressKey("3");
+      await sleep(700);
+      waitInQueue();
+      await sleep(900);
+      waitInQueue();
+      await sleep(800);
+      moveTo("ended");
+      finishDemo();
+    }
+
+    function finishDemo() {
+      state.demoRunning = false;
+      document.getElementById("demoBtn").disabled = false;
+    }
+
+    document.querySelectorAll(".key").forEach(button => {
+      button.addEventListener("click", () => pressKey(button.dataset.key));
+    });
+    document.getElementById("startBtn").addEventListener("click", startCall);
+    document.getElementById("demoBtn").addEventListener("click", autoDemo);
+    document.getElementById("resetBtn").addEventListener("click", reset);
+    waitBtn.addEventListener("click", waitInQueue);
+
+    document.querySelectorAll(".node").forEach(node => {
+      node.addEventListener("click", () => {
+        if (state.demoRunning) return;
+        const target = node.dataset.node;
+        if (reachables().includes(target)) moveTo(target);
+      });
+      node.setAttribute("tabindex", "-1");
+    });
+
+    document.addEventListener("keydown", event => {
+      if (event.repeat) return;
+      if (/^[0-9*#]$/.test(event.key)) {
+        event.preventDefault();
+        pressKey(event.key);
+      }
+    });
+
+    function fitMap() {
+      const card = document.querySelector(".map-card");
+      const map = document.getElementById("map");
+      map.style.transform = "";
+      card.style.height = "";
+      if (window.innerWidth <= 820) {
+        const scale = Math.min(1, (card.clientWidth - 24) / 720);
+        map.style.transform = `scale(${scale})`;
+        card.style.height = (596 * scale + 24) + "px";
+        card.style.minHeight = "0";
+      } else {
+        card.style.minHeight = "";
+      }
+    }
+    window.addEventListener("resize", fitMap);
+    fitMap();
+
+    reset();
+  </script>
 </body>
 </html>
