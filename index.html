@@ -3,11 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="CypherCX IVR Flow Lab: a free, open-source learning lab for contact-center IVR call flows. Press keys on a pastel softphone and watch a synthetic caller move through menus, queues, agents, callback and voicemail.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23d9c8f4'/%3E%3Crect x='18' y='10' width='28' height='44' rx='6' fill='%23fff' stroke='%235d70e9' stroke-width='3'/%3E%3Ccircle cx='26' cy='24' r='3' fill='%23ed6d91'/%3E%3Ccircle cx='38' cy='24' r='3' fill='%23ed6d91'/%3E%3Ccircle cx='26' cy='34' r='3' fill='%235d70e9'/%3E%3Ccircle cx='38' cy='34' r='3' fill='%235d70e9'/%3E%3Ccircle cx='32' cy='44' r='3' fill='%235d70e9'/%3E%3C/svg%3E">
   <title>CypherCX IVR Flow Lab</title>
   <style>
     :root {
       --ink: #24314a;
-      --muted: #68748a;
+      --muted: #55627a;
       --card: rgba(255, 255, 255, .94);
       --line: #d8e0f0;
       --pink: #f7b9c8;
@@ -16,7 +18,7 @@
       --blue: #b9d8f7;
       --lavender: #d9c8f4;
       --peach: #ffd1ae;
-      --accent: #5d70e9;
+      --accent: #4453c9;
       --route: #ed6d91;
     }
     * { box-sizing: border-box; }
@@ -31,6 +33,9 @@
         linear-gradient(135deg, #fffaf1 0%, #f6fbff 48%, #fdf2fb 100%);
     }
     button, [role="button"] { font: inherit; }
+    :focus-visible { outline: 3px solid #4453c9; outline-offset: 2px; }
+    .skip { position: absolute; left: -999px; top: 8px; background: #fff; padding: 8px 12px; border-radius: 8px; z-index: 20; }
+    .skip:focus { left: 8px; }
     .shell { max-width: 1180px; margin: 0 auto; padding: 18px; }
     header {
       display: flex; align-items: center; justify-content: space-between; gap: 16px;
@@ -38,6 +43,7 @@
       border-radius: 18px; background: var(--card); box-shadow: 0 10px 30px rgba(95,116,168,.10);
     }
     h1 { margin: 0; font-size: clamp(1.25rem, 3vw, 1.75rem); letter-spacing: -.03em; }
+    .tagline { margin: 4px 0 0; color: var(--muted); font-size: .85rem; }
     .stats { display: flex; gap: 8px; flex-wrap: wrap; }
     .stat {
       min-width: 82px; text-align: center; border-radius: 12px; padding: 8px 10px;
@@ -45,28 +51,31 @@
     }
     .stat strong { display: block; color: var(--accent); font-size: 1.15rem; }
     .stat span { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
-    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 14px; }
-    .map-card, .phone {
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; }
+    .map-card, .phone, .panel {
       border: 1px solid rgba(216,224,240,.9); border-radius: 18px;
       background: var(--card); box-shadow: 0 10px 30px rgba(95,116,168,.10);
     }
-    .map-card { min-height: 620px; padding: 12px; overflow: hidden; }
-    .map { position: relative; width: 720px; margin: 0 auto; height: 596px; min-height: 596px; transform-origin: top left; }
+    .map-card { min-height: 620px; padding: 12px; overflow: hidden; position: relative; }
+    .map-scroll { overflow-x: auto; overflow-y: hidden; }
+    .map-sizer { position: relative; width: 720px; height: 596px; margin: 0 auto; }
+    .map { position: absolute; left: 0; top: 0; width: 720px; height: 596px; transform-origin: top left; }
     .node {
       position: absolute; z-index: 3; width: 138px; min-height: 54px;
       display: flex; align-items: center; justify-content: center; text-align: center;
       border: 2px solid var(--line); border-radius: 14px; background: #fff;
-      color: var(--ink); padding: 8px; font-weight: 750; font-size: .78rem;
+      color: var(--ink); padding: 8px; font-weight: 750; font-size: .78rem; line-height: 1.25;
       box-shadow: 0 5px 14px rgba(95,116,168,.10); cursor: default;
       transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
     }
-    .node.reachable { cursor: pointer; border-color: #aab9df; }
+    .node small { display: block; font-weight: 650; font-size: .68rem; }
+    .node.reachable { cursor: pointer; border-color: #7f90c9; border-style: dashed; }
     .node.reachable:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(95,116,168,.16); }
-    .node.current { border-color: var(--route); background: #fff6fa; box-shadow: 0 0 0 5px rgba(237,109,145,.12), 0 8px 18px rgba(95,116,168,.16); }
+    .node.current { border-color: #c2416b; border-style: solid; background: #fff6fa; box-shadow: 0 0 0 5px rgba(237,109,145,.14), 0 8px 18px rgba(95,116,168,.16); }
     .node[data-node="incoming"] { background: var(--blue); }
     .node[data-node="welcome"] { background: #e5efff; }
     .node[data-node="menu"] { background: var(--lavender); }
-    .node[data-node="billing_queue"], .node[data-node="billing_agents"] { background: #e4cceF; }
+    .node[data-node="billing_queue"], .node[data-node="billing_agents"] { background: #e4ccef; }
     .node[data-node="sales_queue"], .node[data-node="sales_agents"] { background: var(--peach); }
     .node[data-node="support_queue"], .node[data-node="tech_agents"] { background: var(--mint); }
     .node[data-node="hours_location"] { background: var(--yellow); }
@@ -74,14 +83,18 @@
     .node[data-node="voicemail"] { background: #d9eff8; }
     .node[data-node="ended"] { background: #ffd8df; }
     .marker {
-      position: absolute; z-index: 5; width: 34px; height: 34px;
+      position: absolute; z-index: 6; width: 28px; height: 28px;
       display: grid; place-items: center; border-radius: 50%; background: #fff;
-      border: 2px solid var(--route); box-shadow: 0 5px 12px rgba(95,116,168,.18);
-      font-size: 20px; transform: translate(-50%, -50%); transition: left .55s ease, top .55s ease;
+      border: 2px solid #c2416b; box-shadow: 0 5px 12px rgba(95,116,168,.18);
+      font-size: 16px; transform: translate(-50%, -50%); transition: left .55s ease, top .55s ease;
+      pointer-events: none;
     }
-    .routes { position: absolute; left: 0; top: 0; z-index: 1; width: 720px; height: 546px; }
-    .route { fill: none; stroke: #cbd4e8; stroke-width: 3; stroke-linecap: round; }
-    .route.active { stroke: var(--route); stroke-width: 5; filter: drop-shadow(0 2px 2px rgba(237,109,145,.16)); }
+    .routes { position: absolute; left: 0; top: 0; z-index: 1; width: 720px; height: 596px; }
+    .route { fill: none; stroke: #b9c4dd; stroke-width: 3; stroke-linecap: round; }
+    .route.active { stroke: #d6467a; stroke-width: 5; filter: drop-shadow(0 2px 2px rgba(237,109,145,.16)); }
+    .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: .74rem; color: var(--muted); padding: 4px 6px 0; }
+    .legend i { display: inline-block; width: 18px; height: 0; border-top: 4px solid #d6467a; vertical-align: middle; margin-right: 5px; border-radius: 2px; }
+    .legend .dash { display: inline-block; width: 18px; height: 10px; border: 2px dashed #7f90c9; border-radius: 4px; vertical-align: middle; margin-right: 5px; }
     .phone { padding: 14px; height: fit-content; }
     .prompt {
       min-height: 94px; padding: 12px; border-radius: 12px; border: 1px solid var(--line);
@@ -95,99 +108,192 @@
       background: #fff; color: var(--ink); font-size: 1.05rem; font-weight: 850;
       cursor: pointer; box-shadow: 0 3px 8px rgba(95,116,168,.08);
     }
-    .key:disabled { opacity: .38; cursor: not-allowed; box-shadow: none; }
-    .key.valid { background: #fff0f5; border-color: #eaa0b5; }
+    .key:disabled { color: #6b7690; background: #f4f6fb; cursor: not-allowed; box-shadow: none; }
+    .key.valid { background: #fff0f5; border-color: #d6467a; }
     .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .controls button {
       min-height: 42px; border: 1px solid var(--line); border-radius: 11px;
       background: #fff; color: var(--ink); font-weight: 800; cursor: pointer;
     }
+    .controls button:disabled { color: #6b7690; background: #f4f6fb; cursor: not-allowed; }
     .controls .primary { background: var(--accent); color: #fff; border-color: var(--accent); grid-column: span 2; }
     #waitBtn { background: #fff7dc; }
+    #noInputBtn { background: #eaf6ff; }
+    #hangupBtn { background: #ffe9ee; }
     #resetBtn { background: #f7f0ff; }
-    .path {
-      margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px;
-    }
+    .scenario { margin: 10px 0 0; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: 12px; background: #fbfcff; display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; font-size: .8rem; }
+    .scenario legend { font-weight: 850; font-size: .8rem; padding: 0 4px; }
+    .scenario label { color: var(--muted); }
+    .scenario select { font: inherit; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; background: #fff; width: 100%; }
+    .scenario .chk { grid-column: 1 / -1; display: flex; gap: 6px; align-items: center; color: var(--ink); }
+    .node[data-node="support_menu"] { background: #e6dcff; }
+    .stat.clock strong { font-variant-numeric: tabular-nums; }
+    .speed { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: .8rem; color: var(--muted); }
+    .speed select { font: inherit; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; background: #fff; }
+    .path { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
     .path h2 { font-size: .85rem; margin: 0 0 7px; }
     #callerPath { list-style: none; margin: 0; padding: 0; max-height: 140px; overflow-y: auto; }
     #callerPath li { padding: 5px 7px; margin-bottom: 5px; border-radius: 8px; background: #f7f9fd; font-size: .78rem; }
     #callerPath li strong { color: var(--accent); }
+    .kpi-panel { margin-top: 14px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 10px; }
+    .kpis .stat { background: linear-gradient(135deg, #fff, #f4f7ff); }
+    .cdr-wrap { max-height: 240px; }
+    .formulas { margin-top: 8px; }
+    .mission-bar { border-radius: 12px; padding: 9px 12px; background: #f3f0ff; border: 1px solid #d9c8f4; margin-bottom: 10px; font-size: .88rem; }
+    .mission-bar.pass { background: #e3f8ec; border-color: #8fd6b4; }
+    .mission-bar.partial { background: #fff6d9; border-color: #f0d27a; }
+    .mission-bar.fail { background: #ffe6ec; border-color: #f2a7ba; }
+    #exercises li .row { margin-top: 6px; }
+    #exercises li .grade { font-weight: 850; margin-left: 6px; }
+    #exercises li button { min-height: 32px; padding: 3px 10px; font-size: .8rem; }
+    .countdown { grid-column: 1 / -1; font-size: .78rem; color: var(--muted); }
+    .countdown .bar { height: 6px; border-radius: 4px; background: #e8ecf6; margin-top: 3px; overflow: hidden; }
+    #countdownBar { height: 100%; width: 0; background: linear-gradient(90deg, #8fd6b4, #ffe69a, #f7b9c8); transition: width .2s linear; }
+    .learn { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; margin-top: 14px; }
+    .panel { padding: 14px 16px; }
+    .panel h2 { margin: 0 0 6px; font-size: 1.02rem; }
+    .panel .hint { margin: 0 0 10px; color: var(--muted); font-size: .82rem; }
+    .wide { grid-column: 1 / -1; }
+    table.trace { width: 100%; border-collapse: collapse; font-size: .8rem; }
+    table.trace th { text-align: left; color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+    table.trace td { padding: 6px; border-bottom: 1px solid #eef1f8; vertical-align: top; }
+    table.trace td.n { color: var(--muted); width: 2.2em; }
+    .trace-wrap { max-height: 330px; overflow: auto; }
+    .ev { display: inline-block; padding: 1px 7px; border-radius: 999px; font-weight: 800; font-size: .7rem; white-space: nowrap; background: #eef1fb; color: #2f3b8f; }
+    .ev.bad { background: #ffe1e8; color: #8e2346; }
+    .ev.good { background: #dcf6ea; color: #1f5f46; }
+    .ev.wait { background: #fff3cf; color: #6b4e00; }
+    .gloss dt { font-weight: 850; margin-top: 6px; }
+    .gloss dd { margin: 2px 0 6px; font-size: .86rem; line-height: 1.4; }
+    .gloss .try { font-size: .82rem; background: #f3fbff; border: 1px dashed #9fc6ea; border-radius: 10px; padding: 7px 9px; }
+    #exercises { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; }
+    #exercises li { border: 1px solid var(--line); border-radius: 12px; padding: 9px 10px; background: #fff; font-size: .84rem; }
+    #exercises li.done { background: #e6f9ef; border-color: #8fd6b4; }
+    #exercises li strong { display: block; margin-bottom: 3px; }
+    #exercises .mark { float: right; font-weight: 900; }
+    .flow-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    textarea#flowJson {
+      width: 100%; min-height: 330px; font: .78rem/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: #fff; resize: vertical;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .row button, .file-btn {
+      min-height: 38px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink);
+      font-weight: 800; cursor: pointer; padding: 6px 12px; display: inline-flex; align-items: center;
+    }
+    .row .primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    #flowStatus { margin-top: 8px; font-size: .84rem; min-height: 1.2em; }
+    #flowStatus.err { color: #8e2346; font-weight: 700; }
+    #flowStatus.ok { color: #1f5f46; font-weight: 700; }
+    .map-preview { border-radius: 12px; padding: 10px 12px; background: linear-gradient(135deg, #f7f1ff, #eef8ff); border: 1px solid var(--line); font-size: .86rem; }
+    .map-preview h3 { margin: 0 0 6px; font-size: .9rem; }
+    .map-preview ul { margin: 0; padding-left: 18px; }
+    .map-preview li { margin: 3px 0; }
+    footer { margin: 16px 4px 6px; color: var(--muted); font-size: .8rem; text-align: center; }
+    footer a { color: var(--accent); }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    @media (max-width: 900px) {
+      .learn, .flow-grid { grid-template-columns: 1fr; }
+    }
     @media (max-width: 820px) {
       .shell { padding: 10px; }
-      header { align-items: flex-start; }
+      header { align-items: flex-start; flex-wrap: wrap; }
       .layout { grid-template-columns: 1fr; }
       .phone { order: -1; }
-      .map-card { min-height: 570px; overflow-x: auto; }
-      .map { width: 720px; min-height: 546px; }
-      .controls { grid-template-columns: repeat(2, 1fr); }
+      .map-card { min-height: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .marker, .node { transition: none; }
     }
   </style>
 </head>
 <body>
+  <a class="skip" href="#phonePanel">Skip to softphone</a>
   <main class="shell">
     <header>
-      <h1>CypherCX IVR Flow Lab</h1>
+      <div>
+        <h1>CypherCX IVR Flow Lab</h1>
+        <p class="tagline">A free, open-source learning lab for contact-center call flows. All callers, queues and agents are synthetic.</p>
+      </div>
       <div class="stats" aria-label="Session statistics">
         <div class="stat"><strong id="callsStat">0</strong><span>Calls</span></div>
         <div class="stat"><strong id="keysStat">0</strong><span>Key presses</span></div>
-        <div class="stat"><strong id="completedStat">0</strong><span>Completed</span></div>
+        <div class="stat"><strong id="handledStat">0</strong><span>Handled</span></div>
+        <div class="stat clock"><strong id="clockStat">T+00:00</strong><span>Call clock</span></div>
       </div>
     </header>
 
     <div class="layout">
       <section class="map-card" aria-label="Synthetic IVR call-flow map">
-        <div class="map" id="map">
-          <svg class="routes" viewBox="0 0 720 546" preserveAspectRatio="none" aria-hidden="true">
-            <path id="r-incoming-welcome" class="route" d="M355 72 C355 95,355 105,355 118"/>
-            <path id="r-welcome-menu" class="route" d="M355 174 C355 198,355 210,355 224"/>
-            <path id="r-menu-billing_queue" class="route" d="M320 278 C250 278,165 278,165 312"/>
-            <path id="r-menu-support_queue" class="route" d="M355 278 C355 292,355 300,355 312"/>
-            <path id="r-menu-sales_queue" class="route" d="M390 278 C460 278,545 278,545 312"/>
-            <path id="r-menu-hours_location" class="route" d="M320 252 C200 252,85 252,85 312"/>
-            <path id="r-billing_queue-billing_agents" class="route" d="M165 366 C165 392,165 404,165 418"/>
-            <path id="r-sales_queue-sales_agents" class="route" d="M545 366 C545 392,545 404,545 418"/>
-            <path id="r-support_queue-tech_agents" class="route" d="M355 366 C355 392,355 404,355 418"/>
-            <path id="r-billing_queue-callback" class="route" d="M165 366 C110 390,85 404,85 450"/>
-            <path id="r-sales_queue-callback" class="route" d="M545 366 C600 390,625 404,625 450"/>
-            <path id="r-support_queue-voicemail" class="route" d="M355 366 C355 395,355 420,355 450"/>
-            <path id="r-billing_agents-ended" class="route" d="M165 472 C210 472,260 512,290 512"/>
-            <path id="r-sales_agents-ended" class="route" d="M545 472 C500 472,450 512,420 512"/>
-            <path id="r-tech_agents-ended" class="route" d="M355 472 C355 492,355 502,355 512"/>
-            <path id="r-hours_location-ended" class="route" d="M85 366 C85 420,290 512,290 512"/>
-            <path id="r-callback-ended" class="route" d="M625 504 C520 504,450 512,420 512"/>
-            <path id="r-support_queue-callback" class="route" d="M424 350 C520 350,625 380,625 488"/>
-            <path id="r-billing_queue-voicemail" class="route" d="M130 366 C110 400,85 440,85 488"/>
-            <path id="r-sales_queue-voicemail" class="route" d="M545 366 C545 430,300 470,154 505"/>
-            <path id="r-voicemail-ended" class="route" d="M355 504 C355 504,355 512,355 512"/>
-          </svg>
+        <div class="map-scroll" id="mapScroll" tabindex="0" role="region" aria-label="Call-flow map (scroll sideways on small screens)">
+          <div class="map-sizer" id="mapSizer">
+            <div class="map" id="map">
+              <svg class="routes" viewBox="0 0 720 596" preserveAspectRatio="none" aria-hidden="true">
+                <path id="r-incoming-welcome" class="route" d="M355 72 L355 120"/>
+                <path id="r-welcome-menu" class="route" d="M355 174 L355 226"/>
+                <path id="r-menu-billing_queue" class="route" d="M320 290 C250 290,165 290,165 312"/>
+                <path id="r-menu-support_menu" class="route" d="M424 253 L556 253"/>
+                <path id="r-support_menu-support_queue" class="route" d="M580 280 C560 300,450 296,424 330"/>
+                <path id="r-support_menu-hours_location" class="route" d="M600 226 C600 200,140 200,110 226"/>
+                <path id="r-support_menu-menu" class="route" d="M556 266 L424 266"/>
+                <path id="r-hours_location-menu" class="route" d="M154 240 L286 240"/>
+                <path id="r-welcome-hours_location" class="route" d="M286 150 C200 150,85 160,85 226"/>
+                <path id="r-support_menu-ended" class="route" d="M694 262 C716 300,716 520,424 540"/>
+                <path id="r-menu-sales_queue" class="route" d="M390 290 C460 290,545 290,545 312"/>
+                <path id="r-menu-hours_location" class="route" d="M286 253 L154 253"/>
+                <path id="r-billing_queue-billing_agents" class="route" d="M165 366 L165 418"/>
+                <path id="r-sales_queue-sales_agents" class="route" d="M545 366 L545 418"/>
+                <path id="r-support_queue-tech_agents" class="route" d="M355 366 L355 418"/>
+                <path id="r-billing_queue-callback" class="route" d="M234 360 C330 404,500 424,560 488"/>
+                <path id="r-sales_queue-callback" class="route" d="M614 360 C660 400,690 440,660 488"/>
+                <path id="r-support_queue-callback" class="route" d="M424 350 C520 350,625 380,625 488"/>
+                <path id="r-billing_queue-voicemail" class="route" d="M96 350 C50 390,40 440,50 488"/>
+                <path id="r-support_queue-voicemail" class="route" d="M286 360 C220 410,140 440,120 488"/>
+                <path id="r-sales_queue-voicemail" class="route" d="M500 366 C470 440,260 480,154 505"/>
+                <path id="r-billing_agents-ended" class="route" d="M165 472 C210 472,260 512,286 530"/>
+                <path id="r-sales_agents-ended" class="route" d="M545 472 C500 472,450 512,424 530"/>
+                <path id="r-tech_agents-ended" class="route" d="M355 472 L355 512"/>
+                <path id="r-hours_location-ended" class="route" d="M40 280 C10 400,150 560,286 548"/>
+                <path id="r-callback-ended" class="route" d="M556 515 L424 530"/>
+                <path id="r-voicemail-ended" class="route" d="M154 515 L286 530"/>
+                <path id="r-menu-ended" class="route" d="M424 262 C690 262,706 470,690 560 C640 590,470 590,424 548"/>
+                <path id="r-billing_queue-ended" class="route" d="M120 366 C70 440,180 580,286 552"/>
+                <path id="r-support_queue-ended" class="route" d="M300 366 C250 440,300 500,330 512"/>
+                <path id="r-sales_queue-ended" class="route" d="M614 350 C700 380,700 540,424 540"/>
+              </svg>
 
-          <div class="node" data-node="incoming" style="left:286px;top:18px">Incoming call</div>
-          <div class="node" data-node="welcome" style="left:286px;top:120px">Welcome greeting</div>
-          <div class="node" data-node="menu" style="left:286px;top:226px">Main menu<br>1 balance · 2 billing · 3 support · 4 sales</div>
+              <div class="node" data-node="incoming" style="left:286px;top:18px">Incoming call</div>
+              <div class="node" data-node="welcome" style="left:286px;top:120px">Welcome greeting</div>
+              <div class="node" data-node="menu" style="left:286px;top:226px"><span>Main menu<small id="menuSummary">1 balance · 2 billing · 3 support · 4 sales · 0 repeat</small></span></div>
 
-          <div class="node" data-node="billing_queue" style="left:96px;top:312px">Billing queue</div>
-          <div class="node" data-node="support_queue" style="left:286px;top:312px">Tech-support queue</div>
-          <div class="node" data-node="sales_queue" style="left:476px;top:312px">Sales queue</div>
+              <div class="node" data-node="billing_queue" style="left:96px;top:312px">Billing queue</div>
+              <div class="node" data-node="support_queue" style="left:286px;top:312px">Tech-support queue</div>
+              <div class="node" data-node="sales_queue" style="left:476px;top:312px">Sales queue</div>
 
-          <div class="node" data-node="billing_agents" style="left:96px;top:418px">Billing agents</div>
-          <div class="node" data-node="tech_agents" style="left:286px;top:418px">Tech agents</div>
-          <div class="node" data-node="sales_agents" style="left:476px;top:418px">Sales agents</div>
+              <div class="node" data-node="billing_agents" style="left:96px;top:418px">Billing agents</div>
+              <div class="node" data-node="tech_agents" style="left:286px;top:418px">Tech agents</div>
+              <div class="node" data-node="sales_agents" style="left:476px;top:418px">Sales agents</div>
 
-          <div class="node" data-node="hours_location" style="left:16px;top:226px">Balance · hours &amp; location</div>
-          <div class="node" data-node="callback" style="left:556px;top:488px">Callback booked</div>
-          <div class="node" data-node="voicemail" style="left:16px;top:488px">Voicemail</div>
-          <div class="node" data-node="ended" style="left:286px;top:512px">Call ended</div>
+              <div class="node" data-node="hours_location" id="selfNode" style="left:16px;top:226px">Balance lookup</div>
+              <div class="node" data-node="support_menu" style="left:556px;top:226px"><span>Support menu<small>1 tech support · 2 hours · 9 main</small></span></div>
+              <div class="node" data-node="callback" style="left:556px;top:488px">Callback booked</div>
+              <div class="node" data-node="voicemail" style="left:16px;top:488px">Voicemail</div>
+              <div class="node" data-node="ended" style="left:286px;top:512px">Call ended</div>
 
-          <div class="marker" id="callerMarker" aria-hidden="true" style="left:417px;top:48px">🙂</div>
+              <div class="marker" id="callerMarker" aria-hidden="true" style="left:440px;top:45px">🙂</div>
+            </div>
+          </div>
         </div>
+        <div class="legend" aria-hidden="true"><span><i></i>route taken</span><span>🙂 = the caller</span><span>Only the keypad and the buttons steer the call.</span></div>
       </section>
 
-      <aside class="phone" aria-label="Softphone panel">
+      <aside class="phone" id="phonePanel" aria-label="Softphone panel">
         <div class="prompt" aria-live="polite" aria-atomic="true">
           <small id="promptLabel">Softphone ready</small>
           <div id="promptText">Press Start call to begin.</div>
         </div>
-        <div class="keypad" aria-label="Telephone keypad">
+        <div class="keypad" role="group" aria-label="Telephone keypad. You can also use the number keys on your keyboard.">
           <button class="key" data-key="1" disabled>1</button>
           <button class="key" data-key="2" disabled>2</button>
           <button class="key" data-key="3" disabled>3</button>
@@ -205,276 +311,944 @@
           <button id="startBtn" class="primary">Start call</button>
           <button id="demoBtn">Auto demo</button>
           <button id="waitBtn" disabled>Wait in queue</button>
+          <button id="noInputBtn" disabled>No input (let it time out)</button>
+          <button id="hangupBtn" disabled>Hang up (abandon)</button>
           <button id="resetBtn">Reset</button>
         </div>
+        <fieldset class="scenario">
+          <legend>Scenario</legend>
+          <label for="hoursSel">Business hours</label>
+          <select id="hoursSel"><option value="open" selected>Open</option><option value="closed">Closed (after hours)</option><option value="holiday">Holiday</option></select>
+          <label for="loadSel">Queue load</label>
+          <select id="loadSel"><option value="light">Light (1 ahead)</option><option value="normal" selected>Normal (2 ahead)</option><option value="busy">Busy (4 ahead)</option></select>
+          <label for="callerSel">Caller</label>
+          <select id="callerSel"><option value="standard" selected>Standard</option><option value="vip">VIP (priority)</option><option value="es">Spanish line</option></select>
+          <label for="agentsSel">Agents</label>
+          <select id="agentsSel"><option value="answer" selected>Answer normally</option><option value="rona">Next agent misses the ring (RONA)</option></select>
+          <label for="speedSel">Clock speed</label>
+          <select id="speedSel"><option value="1">1x (real time)</option><option value="2" selected>2x</option><option value="4">4x</option></select>
+          <label class="chk"><input type="checkbox" id="autoTimeout" checked> Auto no-input timeout (8 s of call time)</label>
+          <label class="chk"><input type="checkbox" id="soundOn"> Key tones (DTMF sounds)</label>
+          <div class="countdown" id="countdown" aria-hidden="true"><span id="countdownText">No-input timer: idle</span><div class="bar"><div id="countdownBar"></div></div></div>
+        </fieldset>
         <div class="path">
           <h2>Caller path</h2>
           <ol id="callerPath" aria-label="Caller route history"></ol>
         </div>
       </aside>
     </div>
+
+    <section class="panel kpi-panel" aria-labelledby="kpiH">
+      <h2 id="kpiH">Session report</h2>
+      <p class="hint">One record per finished call, like a simple call detail record (CDR). Saved only in this browser. KPIs are teaching formulas, explained under the table.</p>
+      <div class="kpis" id="kpis"></div>
+      <div class="trace-wrap cdr-wrap">
+        <table class="trace cdr">
+          <thead><tr><th scope="col">Call</th><th scope="col">Scenario</th><th scope="col">Path</th><th scope="col">Outcome</th><th scope="col">Length</th><th scope="col">Queue wait</th><th scope="col">SL</th></tr></thead>
+          <tbody id="cdrBody"><tr><td colspan="7">No finished calls yet.</td></tr></tbody>
+        </table>
+      </div>
+      <p class="hint formulas"><strong>Handled</strong> = answered by an agent. <strong>Contained</strong> = finished in self-service without an agent. <strong>Abandoned</strong> = caller hung up in a queue. <strong>Service level</strong> = calls answered within 20 s of queue time ÷ calls that queued. <strong>ASA</strong> = average queue wait of answered calls.</p>
+      <div class="row"><button id="csvBtn">Download records (CSV)</button><button id="clearCdrBtn">Clear records</button></div>
+    </section>
+
+    <div class="learn">
+      <section class="panel" aria-labelledby="traceH">
+        <h2 id="traceH">Live call-event log</h2>
+        <p class="hint">Each step as a real IVR platform would log it, with a plain-English explanation.</p>
+        <div class="trace-wrap">
+          <table class="trace">
+            <thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">What the platform does</th></tr></thead>
+            <tbody id="traceBody"><tr><td class="n">–</td><td><span class="ev">IDLE</span></td><td>Start a call to see the trace.</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="glossH">
+        <h2 id="glossH">What you just learned</h2>
+        <p class="hint">Explains the step the caller is on right now.</p>
+        <dl class="gloss" id="gloss" aria-live="polite">
+          <dt>IVR (interactive voice response)</dt>
+          <dd>The automated phone menu that greets callers, plays prompts and reacts to keypad tones (DTMF) before a person answers.</dd>
+          <dd class="try">Try it: press <strong>Start call</strong>, then choose a menu key.</dd>
+        </dl>
+      </section>
+
+      <section class="panel wide" aria-labelledby="exH">
+        <h2 id="exH">Missions <span id="exCount" class="hint"></span></h2>
+        <p class="hint">Press Start on a mission to set up its scenario, place the call, and get a Pass, Partial or Fail grade with a short debrief when the call ends. Missions lock the scenario controls while they run.</p>
+        <div id="missionBar" class="mission-bar" role="status" aria-live="polite">No mission running. Pick one below.</div>
+        <ol id="exercises"></ol>
+      </section>
+
+      <section class="panel wide" aria-labelledby="flowH">
+        <h2 id="flowH">Design your own menu (flow JSON)</h2>
+        <p class="hint">Edit the greeting, the main-menu prompt, which key goes where, and the retry limits, then apply it and call in. Everything stays in your browser; nothing is uploaded.</p>
+        <div class="flow-grid">
+          <div>
+            <label for="flowJson" class="sr-only">Flow JSON</label>
+            <textarea id="flowJson" spellcheck="false"></textarea>
+            <div class="row">
+              <button id="applyFlow" class="primary">Apply flow</button>
+              <button id="resetFlow">Restore sample flow</button>
+              <button id="downloadFlow">Download JSON</button>
+              <label class="file-btn" for="loadFlow">Load JSON file</label>
+              <input type="file" id="loadFlow" accept="application/json,.json" class="sr-only">
+            </div>
+            <div id="flowStatus" role="status" aria-live="polite"></div>
+          </div>
+          <div class="map-preview" id="flowPreview" aria-live="polite"></div>
+        </div>
+      </section>
+    </div>
+
+    <footer>
+      CypherCX IVR Flow Lab · built with GitHub Copilot Fusion in the GitHub Copilot app, then improved by hand ·
+      <a href="https://github.com/CypherMonkeyLabs/ivr-flow-lab">source on GitHub (MIT)</a> · free learning lab, not affiliated with any contact-center vendor.
+    </footer>
   </main>
-
   <script>
-    const nodes = {
-      incoming: { x: 355, y: 72, label: "Incoming call" },
-      welcome: { x: 355, y: 174, label: "Welcome greeting" },
-      menu: { x: 355, y: 280, label: "Main menu" },
-      billing_queue: { x: 165, y: 339, label: "Billing queue" },
-      support_queue: { x: 355, y: 339, label: "Tech-support queue" },
-      sales_queue: { x: 545, y: 339, label: "Sales queue" },
-      billing_agents: { x: 165, y: 445, label: "Billing agents" },
-      tech_agents: { x: 355, y: 445, label: "Tech agents" },
-      sales_agents: { x: 545, y: 445, label: "Sales agents" },
-      hours_location: { x: 85, y: 252, label: "Balance · hours & location" },
-      callback: { x: 625, y: 515, label: "Callback booked" },
-      voicemail: { x: 85, y: 515, label: "Voicemail" },
-      ended: { x: 355, y: 520, label: "Call ended" }
+  (() => {
+    "use strict";
+
+    // ---------- Flow definition (editable as JSON) ----------
+    const DESTINATIONS = {
+      balance: "hours_location",
+      billing_queue: "billing_queue",
+      support_menu: "support_menu",
+      sales_queue: "sales_queue"
     };
+    const DEST_NAMES = {
+      balance: "Balance lookup (self-service)",
+      billing_queue: "Billing queue",
+      support_menu: "Support menu",
+      sales_queue: "Sales queue"
+    };
+    const DEFAULT_FLOW = {
+      name: "CypherCX sample contact center (synthetic)",
+      greeting: "Welcome to CypherCX. Please listen carefully, as our menu options have changed.",
+      menuPrompt: "Press 1 for your balance. Press 2 for billing. Press 3 for support. Press 4 for sales. Press 0 to hear this menu again.",
+      menu: [
+        { key: "1", label: "Balance", destination: "balance" },
+        { key: "2", label: "Billing", destination: "billing_queue" },
+        { key: "3", label: "Support", destination: "support_menu" },
+        { key: "4", label: "Sales", destination: "sales_queue" }
+      ],
+      balanceMessage: "Your demo balance is 42 sample credits.",
+      maxTries: 3,
+      afterMaxTries: "support_queue"
+    };
+    let flow = JSON.parse(JSON.stringify(DEFAULT_FLOW));
+
+    // Timing model (simulated call seconds). Teaching values, not measurements.
+    const T = { ring: 1, greet: 3, prompt: 3, timeout: 8, holdStep: 8, ringAgent: 4, ronaRing: 20, talk: 45, selfService: 12, record: 20, slTarget: 20 };
+    const EWT_PER_POSITION = 30;
+
+    // ---------- DOM ----------
+    const $ = id => document.getElementById(id);
+    const promptText = $("promptText"), promptLabel = $("promptLabel");
+    const marker = $("callerMarker"), callerPath = $("callerPath");
+    const waitBtn = $("waitBtn"), noInputBtn = $("noInputBtn"), hangupBtn = $("hangupBtn");
+    const traceBody = $("traceBody"), gloss = $("gloss");
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+    const nodeEls = {};
+    document.querySelectorAll(".node").forEach(n => { nodeEls[n.dataset.node] = n; });
+    const QUEUES = ["billing_queue", "support_queue", "sales_queue"];
+    const AGENTS = ["billing_agents", "sales_agents", "tech_agents"];
+    const MENUS = ["menu", "support_menu"];
+    const SELF = ["balance", "hours"];
+    const AGENT_FOR = { billing_queue: "billing_agents", support_queue: "tech_agents", sales_queue: "sales_agents" };
+    const LABEL = {
+      incoming: "Incoming call", welcome: "Welcome greeting", menu: "Main menu", support_menu: "Support menu",
+      billing_queue: "Billing queue", support_queue: "Tech-support queue", sales_queue: "Sales queue",
+      billing_agents: "Billing agents", tech_agents: "Tech agents", sales_agents: "Sales agents",
+      hours_location: "Self-service", callback: "Callback booked", voicemail: "Voicemail", ended: "Call ended"
+    };
+
     const state = {
-      current: null,
-      calls: 0,
-      keys: 0,
-      completed: 0,
-      queueWaits: 0,
-      previous: null,
-      demoRunning: false
+      current: null, selfKind: null, calls: 0, keys: 0, handled: 0,
+      queueWaits: 0, position: 0, queuedAt: null, tries: 0,
+      demoRunning: false, runId: 0, timers: [], customFlow: false,
+      clock: 0, clockOn: false, lastTick: 0, collectStart: null, buffered: null,
+      ronaUsed: false, outcome: null, closedPrompt: false,
+      events: [], callPath: [], lastStart: -1e9, mission: null, asaWait: null, queuedEver: false, reachedAgent: false, spanish: false
     };
-    const promptText = document.getElementById("promptText");
-    const promptLabel = document.getElementById("promptLabel");
-    const marker = document.getElementById("callerMarker");
-    const waitBtn = document.getElementById("waitBtn");
-    const callerPath = document.getElementById("callerPath");
-    const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-    function setPrompt(label, text) {
-      promptLabel.textContent = label;
-      promptText.textContent = text;
+    // ---------- Exercises ----------
+    const exercises = [
+      { id: "balance", title: "1. Contain a call in self-service", text: "Use menu 1 to hear the balance, then end with *. Pass: outcome self-service.",
+        setup: {}, pass: c => c.outcome === "self-service", partial: c => c.path.includes("Balance lookup"),
+        debrief: "Self-service calls are contained in the IVR: the caller got an answer without an agent." },
+      { id: "submenu", title: "2. Navigate the support submenu", text: "Press 3, then 2 for hours & location, then 9 to go back. Pass: hours heard and back in a menu, then end the call.",
+        setup: {}, pass: c => c.path.includes("Hours & location") && c.events.includes("BACK"), partial: c => c.path.includes("Support menu"),
+        debrief: "Submenus keep the main menu short. 9 goes back one level, 0 repeats the menu." },
+      { id: "agent", title: "3. Reach a live agent within service level", text: "Set Queue load to Light, choose billing (2), and wait for an agent. Pass: answered within 20 s of queue time. Partial: answered later.",
+        setup: { loadSel: "light" }, pass: c => c.outcome === "handled by agent" && c.slMet, partial: c => c.outcome === "handled by agent",
+        debrief: "Service level measures how quickly queued calls are answered. Long waits before answer miss it." },
+      { id: "callback", title: "4. Offer a callback instead of waiting", text: "Set Queue load to Busy, join a queue, press 1 for a callback. Pass: outcome callback booked.",
+        setup: { loadSel: "busy" }, pass: c => c.outcome === "callback booked", partial: c => c.queued,
+        debrief: "A callback lets the caller hang up and keep their place, which avoids a long hold and an abandon." },
+      { id: "fallback", title: "5. Break the menu: retry limit and fallback", text: "At the main menu press keys that are not offered (such as 7) until the IVR gives up. Pass: the fallback sends you to tech support, then you finish the call.",
+        setup: {}, pass: c => c.events.includes("MAX_NOMATCH") || c.events.includes("MAX_NOINPUT") ? c.path.includes("Tech-support queue") : false, partial: c => c.events.includes("NO_MATCH") || c.events.includes("NO_INPUT"),
+        debrief: "Menus allow a limited number of tries, then follow a fallback so callers are never stuck in a loop." },
+      { id: "noinput", title: "6. Let the no-input timer run out", text: "At the main menu do nothing, or press No input, at least once, then choose a valid option and finish.",
+        setup: {}, pass: c => c.events.includes("NO_INPUT") && (c.outcome === "handled by agent" || c.outcome === "self-service"), partial: c => c.events.includes("NO_INPUT"),
+        debrief: "No input is different from an invalid key: the caller pressed nothing before the timeout." },
+      { id: "rona", title: "7. Handle a RONA", text: "The scenario makes the next agent miss the ring. Reach an agent anyway. Pass: RONA happened and an agent answered.",
+        setup: { agentsSel: "rona" }, pass: c => c.events.includes("RONA") && c.outcome === "handled by agent", partial: c => c.events.includes("RONA"),
+        debrief: "After ring no answer the call goes back to the front of the queue and the missing agent is made unavailable." },
+      { id: "holiday", title: "8. Route a holiday call", text: "It is a holiday. Get the caller to voicemail without a queue. Pass: holiday message then voicemail.",
+        setup: { hoursSel: "holiday" }, pass: c => c.outcome === "voicemail" && !c.queued, partial: c => c.events.includes("HOURS_CHECK"),
+        debrief: "Hours checks run before the menu, so closed or holiday callers hear the right message and are not queued for agents who are away." },
+      { id: "abandon", title: "9. See an abandon", text: "Join a queue and hang up before an agent answers. Pass: outcome abandoned in queue.",
+        setup: {}, pass: c => c.outcome === "abandoned in queue", partial: c => c.queued,
+        debrief: "Abandon means the caller left while waiting. It is a key queue health metric." },
+      { id: "vip", title: "10. Give a VIP priority", text: "Caller is VIP. Join any queue and reach an agent. Pass: answered by an agent after starting at position 1.",
+        setup: { callerSel: "vip" }, pass: c => c.outcome === "handled by agent" && c.events.some(e => e.startsWith("QUEUED")), partial: c => c.queued,
+        debrief: "Priority callers can be placed at the front of the queue so they wait less." }
+    ];
+    const grades = {};
+    const done = new Set();
+    const SCEN_IDS = ["hoursSel", "loadSel", "agentsSel", "callerSel"];
+    function renderExercises() {
+      const ol = $("exercises");
+      ol.replaceChildren();
+      exercises.forEach(ex => {
+        const li = document.createElement("li");
+        li.dataset.ex = ex.id;
+        const g = grades[ex.id];
+        if (g === "Pass") li.classList.add("done");
+        const mark = document.createElement("span");
+        mark.className = "mark";
+        mark.textContent = g === "Pass" ? "✓" : "○";
+        mark.setAttribute("aria-label", g ? g : "not passed yet");
+        const t = document.createElement("strong"); t.textContent = ex.title;
+        const p = document.createElement("span"); p.textContent = ex.text;
+        const row = document.createElement("div"); row.className = "row";
+        const btn = document.createElement("button"); btn.type = "button"; btn.textContent = state.mission === ex.id ? "Running…" : "Start mission";
+        btn.dataset.mission = ex.id;
+        btn.addEventListener("click", () => startMission(ex.id));
+        row.appendChild(btn);
+        if (g) { const gr = document.createElement("span"); gr.className = "grade"; gr.textContent = g; row.appendChild(gr); }
+        li.append(mark, t, p, row);
+        ol.appendChild(li);
+      });
+      const passed = exercises.filter(e => grades[e.id] === "Pass").length;
+      $("exCount").textContent = "(" + passed + " of " + exercises.length + " passed)";
+    }
+    function complete(id) { /* mission grading happens when the call ends */ }
+    function lockScenario(on) { SCEN_IDS.forEach(id => { $(id).disabled = on; }); }
+    function startMission(id) {
+      const ex = exercises.find(e => e.id === id);
+      reset();
+      SCEN_IDS.forEach(k => { $(k).selectedIndex = 0; });
+      $("loadSel").value = "normal";
+      Object.entries(ex.setup).forEach(([k, v]) => { $(k).value = v; });
+      state.mission = id;
+      lockScenario(true);
+      const bar = $("missionBar"); bar.className = "mission-bar";
+      bar.textContent = "Mission running: " + ex.title + ". " + ex.text + " The grade appears when the call ends.";
+      renderExercises();
+      $("startBtn").focus();
+    }
+    function gradeMission(rec) {
+      if (!state.mission) return;
+      const ex = exercises.find(e => e.id === state.mission);
+      let g = "Fail";
+      if (ex.pass(rec)) g = "Pass"; else if (ex.partial(rec)) g = "Partial";
+      const rank = { "Pass": 3, "Partial": 2, "Fail": 1 };
+      if (!grades[ex.id] || rank[g] > rank[grades[ex.id]]) grades[ex.id] = g;
+      const bar = $("missionBar"); bar.className = "mission-bar " + g.toLowerCase();
+      bar.textContent = g + ": " + ex.title + ". This call ended as \"" + rec.outcome + "\". " + ex.debrief + (g === "Pass" ? "" : " Try again with Start mission.");
+      state.mission = null;
+      lockScenario(false);
+      renderExercises();
     }
 
+    // ---------- Glossary ----------
+    const GLOSSARY = {
+      incoming: ["Inbound call", "The call arrives on a phone number. The platform creates a call record, starts the clock and picks which call flow answers.", "Watch the greeting play automatically."],
+      welcome: ["Greeting and hours check", "A prompt plays first. Many flows check business hours before the menu, so closed callers hear a closed message instead.", "Try the Business hours toggle, then start a call."],
+      menu: ["Menu and digit collection", "The IVR plays the menu and waits for one keypad tone (DTMF). A key that is not offered is a no-match. No key before the timeout is a no-input. Both replay the menu up to a retry limit, then follow a fallback.", "Try a valid key, 7 for a no-match, 0 to repeat, or No input."],
+      support_menu: ["Submenu", "A second-level menu keeps the main menu short. 9 goes back to the previous menu.", "Press 1 for tech support, 2 for hours, or 9 to go back."],
+      balance: ["Self-service (lookup)", "The system reads information back to the caller without an agent. Calls finished here are contained in the IVR.", "Press 9 to go back to the main menu or * to end."],
+      hours: ["Self-service (information)", "Recorded information such as opening hours or location, given without an agent.", "Press 9 to go back to the support menu or * to end."],
+      closed: ["Closed message", "When the center is closed, the flow offers voicemail instead of a queue, so nobody waits for agents who are not there.", "Press 1 to leave a voicemail or * to end."],
+      billing_queue: ["Queue and estimated wait", "The call waits for an agent with the billing skill. The position in line drives the estimated wait time (EWT) that some flows announce.", "Press Wait in queue, 1 for callback, or 2 for voicemail."],
+      support_queue: ["Queue and estimated wait", "The call waits for an agent with the tech-support skill. Queues are tied to skills so the right kind of agent is chosen.", "Press Wait in queue, 1 for callback, or 2 for voicemail."],
+      sales_queue: ["Queue and estimated wait", "The call waits for a sales agent. If the caller hangs up while waiting, reports count it as abandoned.", "Press Wait in queue, 1 for callback, or 2 for voicemail."],
+      billing_agents: ["ACD: agent selection", "Automatic call distribution picks an available agent with the right skill and rings them. The time from entering the queue to answer decides service level.", "Press * or Hang up when done."],
+      tech_agents: ["ACD: agent selection", "Automatic call distribution picks an available agent with the right skill and rings them.", "Press * or Hang up when done."],
+      sales_agents: ["ACD: agent selection", "Automatic call distribution picks an available agent with the right skill and rings them.", "Press * or Hang up when done."],
+      rona: ["RONA (ring no answer)", "If the chosen agent does not answer the ring, the platform takes the call back, makes that agent unavailable, and returns the call to the front of the queue.", "Press Wait in queue to reach the next agent."],
+      callback: ["Courtesy callback", "The caller hangs up but keeps their place in line. The platform calls them back when an agent is about to be free.", "Start a new call to try another path."],
+      voicemail: ["Voicemail", "The caller records a message for the team to return later, instead of waiting.", "Start a new call to try another path."],
+      ended: ["Disconnect and outcome", "The call ends. The platform records the outcome: handled by an agent, self-service, callback, voicemail, abandoned, or ended after errors.", "Press Start call to try another path."]
+    };
+    function showGlossary(key) {
+      gloss.replaceChildren();
+      const g = GLOSSARY[key];
+      const dt = document.createElement("dt"), dd = document.createElement("dd"), tr = document.createElement("dd");
+      if (!g) {
+        dt.textContent = "IVR (interactive voice response)";
+        dd.textContent = "The automated phone menu that greets callers, plays prompts and reacts to keypad tones (DTMF) before a person answers.";
+        tr.textContent = "Try it: press Start call, then choose a menu key.";
+      } else { dt.textContent = g[0]; dd.textContent = g[1]; tr.textContent = "Try it: " + g[2]; }
+      tr.className = "try";
+      gloss.append(dt, dd, tr);
+    }
+
+    // ---------- Clock ----------
+    function fmt(sec) {
+      sec = Math.floor(sec);
+      return "T+" + String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0");
+    }
+    const speed = () => Number($("speedSel").value) || 1;
+    function renderClock() { $("clockStat").textContent = fmt(state.clock); }
+    function advance(sec) { state.clock += sec; renderClock(); }
+    setInterval(() => {
+      const now = performance.now();
+      const dt = (now - state.lastTick) / 1000;
+      state.lastTick = now;
+      if (!state.clockOn) return;
+      state.clock += dt * speed();
+      renderClock();
+      renderCountdown();
+      if ($("autoTimeout").checked && state.collectStart !== null && collecting() && !state.demoRunning) {
+        if (state.clock - state.collectStart >= T.timeout) { state.collectStart = null; noInput(true); }
+      }
+    }, 200);
+
+    // ---------- Event log ----------
+    function trace(ev, text, kind) {
+      if (traceBody.dataset.empty !== "0") { traceBody.replaceChildren(); traceBody.dataset.empty = "0"; }
+      const tr = document.createElement("tr");
+      const n = document.createElement("td"); n.className = "n"; n.textContent = fmt(state.clock);
+      const e = document.createElement("td"); const s = document.createElement("span"); s.className = "ev " + (kind || ""); s.textContent = ev; e.appendChild(s);
+      const t = document.createElement("td"); t.textContent = text;
+      tr.append(n, e, t);
+      traceBody.appendChild(tr);
+      if (state.current !== null || ev === "NEW_CALL") state.events.push(ev);
+      const wrap = tr.closest(".trace-wrap"); if (wrap) wrap.scrollTop = wrap.scrollHeight;
+    }
+    function clearTrace() {
+      traceBody.dataset.empty = "1";
+      traceBody.replaceChildren();
+      const tr = document.createElement("tr");
+      const n = document.createElement("td"); n.className = "n"; n.textContent = "–";
+      const e = document.createElement("td"); const s = document.createElement("span"); s.className = "ev"; s.textContent = "IDLE"; e.appendChild(s);
+      const t = document.createElement("td"); t.textContent = "Start a call to see the event log.";
+      tr.append(n, e, t); traceBody.appendChild(tr);
+    }
+
+    // ---------- Helpers ----------
+    function setPrompt(label, text) { promptLabel.textContent = label; promptText.textContent = text; }
     function updateStats() {
-      document.getElementById("callsStat").textContent = state.calls;
-      document.getElementById("keysStat").textContent = state.keys;
-      document.getElementById("completedStat").textContent = state.completed;
+      $("callsStat").textContent = state.calls;
+      $("keysStat").textContent = state.keys;
+      $("handledStat").textContent = state.handled;
     }
-
-    function logStep(label, key = "") {
+    function logStep(label, key) {
       const li = document.createElement("li");
-      li.innerHTML = key ? `<strong>${key}</strong> — ${label}` : label;
+      if (key) { const s = document.createElement("strong"); s.textContent = key; li.append(s, " — " + label); }
+      else li.textContent = label;
       callerPath.appendChild(li);
       callerPath.scrollTop = callerPath.scrollHeight;
     }
-
+    function later(fn, ms) {
+      const id = state.runId;
+      const t = setTimeout(() => { if (id === state.runId) fn(); }, ms / speed());
+      state.timers.push(t);
+    }
+    function cancelTimers() { state.timers.forEach(clearTimeout); state.timers = []; state.runId += 1; }
+    const collecting = () => MENUS.includes(state.current) || QUEUES.includes(state.current) || SELF.includes(state.selfKind) || state.closedPrompt;
+    function menuEntry(key) { return flow.menu.find(m => m.key === key); }
     function validKeys() {
-      if (state.current === "menu") return ["1", "2", "3", "4"];
-      if (["billing_queue", "sales_queue", "support_queue"].includes(state.current)) return ["1", "2"];
+      if (state.closedPrompt) return ["1", "*"];
+      if (state.current === "menu") return flow.menu.map(m => m.key).concat(["0", "*"]);
+      if (state.current === "support_menu") return ["1", "2", "9", "0", "*"];
+      if (QUEUES.includes(state.current)) return ["1", "2", "*"];
+      if (SELF.includes(state.selfKind)) return ["9", "*"];
+      if (AGENTS.includes(state.current)) return ["*"];
       return [];
     }
+    function armCollect() { state.collectStart = collecting() ? state.clock : null; }
 
-    function reachables() {
-      if (!state.current) return [];
-      if (state.current === "incoming") return ["welcome"];
-      if (state.current === "welcome") return ["menu", "hours_location"];
-      if (state.current === "menu") return ["billing_queue", "support_queue", "sales_queue", "hours_location"];
-      if (state.current === "billing_queue") return ["billing_agents", "callback", "voicemail"];
-      if (state.current === "sales_queue") return ["sales_agents", "callback", "voicemail"];
-      if (state.current === "support_queue") return ["tech_agents", "callback", "voicemail"];
-      if (["billing_agents", "sales_agents", "tech_agents"].includes(state.current)) return ["ended"];
-      if (["callback", "voicemail", "hours_location"].includes(state.current)) return ["ended"];
-      return [];
+    function placeMarker(name) {
+      const el = nodeEls[name];
+      if (!el) { marker.style.left = "440px"; marker.style.top = "45px"; return; }
+      marker.style.left = (el.offsetLeft + el.offsetWidth - 2) + "px";
+      marker.style.top = (el.offsetTop + 2) + "px";
     }
-
-    function updateKeypad() {
-      const valid = validKeys();
-      document.querySelectorAll(".key").forEach(button => {
-        const enabled = valid.includes(button.dataset.key);
-        button.disabled = !enabled;
-        button.classList.toggle("valid", enabled);
-        button.setAttribute("aria-label", enabled ? `Press ${button.dataset.key}` : `${button.dataset.key} unavailable`);
-      });
-      waitBtn.disabled = !["billing_queue", "sales_queue", "support_queue"].includes(state.current);
-    }
-
-    function clearRoutes() {
-      document.querySelectorAll(".route").forEach(route => route.classList.remove("active"));
-    }
-
+    function clearRoutes() { document.querySelectorAll(".route").forEach(r => r.classList.remove("active")); }
     function setRoute(from, to) {
-      if (!from) return;
-      const route = document.getElementById(`r-${from}-${to}`);
-      if (route) route.classList.add("active");
+      if (!from || from === to) return;
+      const r = document.getElementById("r-" + from + "-" + to);
+      if (r) r.classList.add("active");
     }
 
-    function moveTo(nodeName, key = "") {
-      if (state.current === nodeName) return;
-      state.previous = state.current;
-      setRoute(state.current, nodeName);
-      state.current = nodeName;
-      document.querySelectorAll(".node").forEach(node => node.classList.remove("current"));
-      const el = document.querySelector(`[data-node="${nodeName}"]`);
-      if (el) el.classList.add("current");
-      const position = nodes[nodeName];
-      marker.style.left = `${position.x + 62}px`;
-      marker.style.top = `${position.y - 24}px`;
-      updateReachability();
-      updateKeypad();
+    function queueLine(q) {
+      const ewt = state.position * EWT_PER_POSITION;
+      return "You are number " + state.position + " in the " + LABEL[q].toLowerCase() + ". Estimated wait about " + ewt + " seconds. Press 1 for a callback, 2 to leave a voicemail, or hold.";
+    }
 
-      const prompts = {
-        incoming: ["Incoming call", "A synthetic caller is connected."],
-        welcome: ["Welcome greeting", "Welcome to CypherCX. Please listen to your options."],
-        menu: ["Main menu", "Press 1 for balance, 2 for billing, 3 for support, or 4 for sales."],
-        billing_queue: ["Billing queue", "You are in the billing queue. Wait once to hold, then wait again for an agent. Press 1 to callback or 2 for voicemail."],
-        sales_queue: ["Sales queue", "You are in the sales queue. Wait once to hold, then wait again for an agent. Press 1 to callback or 2 for voicemail."],
-        support_queue: ["Tech-support queue", "You are in the tech-support queue. Wait once to hold, then wait again for an agent. Press 1 to callback or 2 for voicemail."],
-        billing_agents: ["Billing agent", "A billing agent answers the call."],
-        sales_agents: ["Sales agent", "A sales agent answers the call."],
-        tech_agents: ["Tech agent", "A technical support agent answers the call."],
-        hours_location: ["Hours & location", "The center is open 24/7. Demo location: CypherCX Learning District."],
-        callback: ["Callback booked", "A callback is confirmed. The demo will call back shortly."],
-        voicemail: ["Voicemail", "Please leave a voicemail after the tone."],
-        ended: ["Call ended", "The call has ended. Reset or start a new call."]
-      };
-      setPrompt(prompts[nodeName][0], prompts[nodeName][1]);
-      logStep(key ? `${nodes[nodeName].label}` : nodes[nodeName].label, key);
-      if (nodeName === "ended") {
-        state.completed += 1;
-        updateStats();
+    const es = () => state.spanish ? " [Spanish line: played in Spanish]" : "";
+    function promptFor(name) {
+      switch (name) {
+        case "incoming": return ["Incoming call", "A synthetic caller is connected."];
+        case "welcome": return ["Welcome greeting", flow.greeting + es()];
+        case "menu": return ["Main menu", flow.menuPrompt + es()];
+        case "support_menu": return ["Support menu", "Support menu. Press 1 for technical support. Press 2 for hours and location. Press 9 to go back to the main menu."];
+        case "callback": return ["Callback booked", "Your callback is booked. You keep your place in line, so you can hang up. The demo call ends here."];
+        case "voicemail": return ["Voicemail", "Please leave a message after the tone. The demo call ends after the message."];
+        case "ended": return ["Call ended", "The call has ended" + (state.outcome ? " · outcome: " + state.outcome : "") + ". Start a new call to try another path."];
+        default:
+          if (state.closedPrompt) return [$("hoursSel").value === "holiday" ? "Holiday" : "Closed", ($("hoursSel").value === "holiday" ? HOLIDAY_MSG : "Thanks for calling. We are closed right now (demo). Press 1 to leave a voicemail, or press * to end the call.") + es()];
+          if (state.selfKind === "balance") return ["Balance lookup", flow.balanceMessage + " Press 9 to go back to the main menu, or * to end the call."];
+          if (state.selfKind === "hours") return ["Hours & location", "We are open 8 AM to 8 PM, every day (demo). Demo location: CypherCX Learning District. Press 9 to go back to the support menu, or * to end the call."];
+          if (QUEUES.includes(name)) return [LABEL[name], queueLine(name)];
+          if (AGENTS.includes(name)) { const a = LABEL[name].replace(" agents", "").toLowerCase(); return [LABEL[name].replace("agents", "agent"), "A " + a + " agent answers the call. Press * or Hang up to end the call."]; }
       }
+      return ["", ""];
     }
 
-    function updateReachability() {
-      const reachable = reachables();
-      document.querySelectorAll(".node").forEach(node => {
-        node.classList.toggle("reachable", reachable.includes(node.dataset.node));
-      });
+    function currentGlossKey() {
+      if (state.closedPrompt) return "closed";
+      if (state.selfKind) return state.selfKind;
+      return state.current;
+    }
+    function nodeLabelFor(name) {
+      if (name === "hours_location") return state.selfKind === "hours" ? "Hours & location" : state.closedPrompt ? ($("hoursSel").value === "holiday" ? "Holiday message" : "Closed message") : "Balance lookup";
+      return LABEL[name];
     }
 
+    function moveTo(name, key, fromOverride) {
+      const from = fromOverride || state.current;
+      if (name !== "hours_location") { state.selfKind = null; }
+      if (name !== "welcome" && name !== "hours_location") state.closedPrompt = false;
+      setRoute(from, name);
+      state.current = name;
+      Object.values(nodeEls).forEach(n => n.classList.remove("current"));
+      nodeEls[name].classList.add("current");
+      if (name === "hours_location") nodeEls.hours_location.textContent = nodeLabelFor(name);
+      placeMarker(name);
+      updateKeypad();
+      const [l, t] = promptFor(name);
+      setPrompt(l, t);
+      logStep(nodeLabelFor(name) === "Self-service" ? LABEL[name] : nodeLabelFor(name), key || "");
+      if (name !== "ended") state.callPath.push(nodeLabelFor(name) === "Self-service" ? LABEL[name] : nodeLabelFor(name));
+      showGlossary(currentGlossKey());
+      state.tries = 0;
+      armCollect();
+    }
+
+    const QUEUE_POS = { light: 1, normal: 2, busy: 4 };
+    const HOLIDAY_MSG = "Thanks for calling. Our office is closed today for a holiday (demo). Press 1 to leave a voicemail, or press * to end the call.";
+    function scenarioLabel() {
+      const h = $("hoursSel").value, l = $("loadSel").value, a = $("agentsSel").value, c = $("callerSel").value;
+      return [h, l + " load", a === "rona" ? "RONA" : "agents answer", c].join(" · ");
+    }
     function startCall() {
-      if (state.demoRunning) return;
+      const now = performance.now();
+      if (now - state.lastStart < 700) return;          // ignore accidental double clicks
+      state.lastStart = now;
+      if (state.current && state.current !== "ended" && !state.demoRunning) { hangUp(null, true); }   // starting over mid-call ends the old call; interrupting the demo does not
+      cancelTimers();
+      state.demoRunning = false;
       clearRoutes();
       callerPath.replaceChildren();
-      state.queueWaits = 0;
-      state.current = null;
-      state.previous = null;
-      state.calls += 1;
-      updateStats();
+      clearTrace();
+      Object.assign(state, { queueWaits: 0, tries: 0, current: null, selfKind: null, clock: 0, buffered: null, ronaUsed: false, outcome: null, closedPrompt: false, queuedAt: null, collectStart: null, events: [], callPath: [], asaWait: null, queuedEver: false, reachedAgent: false });
+      state.spanish = $("callerSel").value === "es";
+      state.calls += 1; updateStats(); renderClock();
+      state.clockOn = true;
+      nodeEls.hours_location.textContent = "Balance lookup";
       moveTo("incoming");
-      setTimeout(() => {
-        if (state.current === "incoming") moveTo("welcome");
-      }, 350);
-      setTimeout(() => {
-        if (state.current === "welcome") moveTo("menu");
-      }, 850);
+      trace("NEW_CALL", "The platform answers the inbound call and starts the call flow. Scenario: " + scenarioLabel() + ".");
+      if (state.spanish) trace("DNIS_CHECK", "The number dialed is the Spanish line, so prompts play in Spanish (shown translated here).");
+      later(() => { if (state.current === "incoming") { advance(T.ring); moveTo("welcome"); trace("PLAY", "Plays the welcome greeting."); } }, 400);
+      later(() => {
+        if (state.current !== "welcome") return;
+        advance(T.greet);
+        const hrs = $("hoursSel").value;
+        if (hrs === "closed" || hrs === "holiday") {
+          state.closedPrompt = true;
+          moveTo("hours_location");
+          state.closedPrompt = true;
+          nodeEls.hours_location.textContent = hrs === "holiday" ? "Holiday message" : "Closed message";
+          const [l, t] = promptFor("hours_location"); setPrompt(l, t);
+          showGlossary("closed"); armCollect(); updateKeypad();
+          trace("HOURS_CHECK", "Business hours check: " + hrs + ". The caller hears the " + hrs + " message instead of the menu.", "wait");
+          complete("closed");
+        } else {
+          trace("HOURS_CHECK", "Business hours check: open. Continue to the main menu.");
+          moveTo("menu");
+          trace("MENU · COLLECT", "Plays the main menu and waits up to " + T.timeout + " s for one digit.");
+        }
+        flushBuffer();
+      }, 1000);
     }
 
-    function pressKey(key) {
-      if (!validKeys().includes(key)) return;
-      state.keys += 1;
-      updateStats();
-      if (state.current === "menu") {
-        const branches = { "1": "billing_queue", "2": "billing_queue", "3": "support_queue", "4": "sales_queue" };
-        if (key === "1") moveTo("hours_location", "1");
-        else moveTo(branches[key], key);
-        state.queueWaits = 0;
-      } else if (["billing_queue", "sales_queue", "support_queue"].includes(state.current)) {
-        if (key === "1") moveTo("callback", "1");
-        if (key === "2") moveTo("voicemail", "2");
+    function flushBuffer() {
+      if (state.buffered === null) return;
+      const k = state.buffered; state.buffered = null;
+      trace("TYPE_AHEAD", "The caller pressed " + k + " during the greeting. The buffered digit is used as soon as the menu starts collecting.");
+      pressKey(k, true);
+    }
+
+    function fallback(kind) {
+      const where = state.current;
+      trace("MAX_" + (kind === "invalid" ? "NOMATCH" : "NOINPUT"), "Retry limit reached (" + flow.maxTries + " tries). The flow follows its fallback instead of looping forever.", "bad");
+      complete("maxretry");
+      if (flow.afterMaxTries === "support_queue" && MENUS.includes(where)) {
+        logStep("Retry limit: sent to tech support");
+        trace("DEFAULT_ROUTE", "Fallback: the caller is sent to the tech-support queue to reach a person.", "wait");
+        enterQueue("support_queue");
+      } else {
+        logStep("Retry limit: call ended");
+        endCall("ended after " + (kind === "invalid" ? "invalid entries" : "no input"), "The call is disconnected after too many failed tries.", false, true);
       }
+    }
+
+    function handleRetry(kind) {
+      state.tries += 1;
+      const max = flow.maxTries;
+      const what = kind === "invalid" ? "Invalid entry" : "No input";
+      if (state.tries < max) {
+        const left = max - state.tries;
+        const msg = kind === "invalid" ? "Sorry, that is not a valid option. " : "Sorry, I did not receive an entry. ";
+        let again;
+        if (state.closedPrompt) again = "Press 1 to leave a voicemail, or press * to end the call.";
+        else if (state.current === "menu") again = flow.menuPrompt;
+        else if (state.current === "support_menu") again = promptFor("support_menu")[1];
+        else if (QUEUES.includes(state.current)) again = "Press 1 for a callback or 2 to leave a voicemail.";
+        else again = "Press 9 to go back, or * to end the call.";
+        setPrompt(what + " · try " + state.tries + " of " + max, msg + again);
+        logStep(what.toLowerCase() + " (try " + state.tries + " of " + max + ")");
+        trace(kind === "invalid" ? "NO_MATCH" : "NO_INPUT", what + ": the prompt plays again (try " + state.tries + " of " + max + "; " + left + (left === 1 ? " try" : " tries") + " left before the fallback).", "bad");
+        advance(T.prompt);
+        armCollect();
+      } else fallback(kind);
+    }
+
+    function enterQueue(q, key) {
+      state.position = QUEUE_POS[$("loadSel").value] || 2;
+      if ($("callerSel").value === "vip") state.position = 1;
+      state.queuedEver = true;
+      state.queueWaits = 0;
+      state.queuedAt = state.clock;
+      moveTo(q, key);
+      trace("QUEUED", "Placed in the " + LABEL[q].toLowerCase() + " at position " + state.position + ($("callerSel").value === "vip" ? " (VIP callers get priority and start at the front)" : "") + ". Estimated wait about " + (state.position * EWT_PER_POSITION) + " s (teaching estimate: position × " + EWT_PER_POSITION + " s).", "wait");
+    }
+
+    function pressKey(key, fromBuffer) {
+      if (state.demoRunning && !fromBuffer) return;
+      if (!state.current || state.current === "ended") return;
+      if (!fromBuffer) tone(key);
+      if (state.current === "incoming" || state.current === "welcome") {
+        state.buffered = key; state.keys += 1; updateStats();
+        return;
+      }
+      if (!collecting() && !AGENTS.includes(state.current)) return;
+      if (!fromBuffer) { state.keys += 1; updateStats(); }
+      const valid = validKeys();
+      if (AGENTS.includes(state.current)) {
+        if (key === "*") { logStep("Caller ended the call", "*"); endCall("handled by agent", "", true); }
+        return;
+      }
+      if (!valid.includes(key)) { complete("invalid"); handleRetry("invalid"); return; }
+
+      if (key === "*") { logStep("Caller ended the call", "*"); hangUp("*"); return; }
+
+      if (state.closedPrompt) {
+        if (key === "1") { trace("DTMF 1", "Collected digit 1: leave a voicemail."); goVoicemail("1"); }
+        return;
+      }
+      if (state.current === "menu") {
+        if (key === "0") {
+          setPrompt("Main menu · repeated", flow.menuPrompt);
+          logStep("Menu repeated", "0");
+          trace("REPEAT", "The caller pressed 0 to hear the menu again.");
+          advance(T.prompt); armCollect();
+          return;
+        }
+        const entry = menuEntry(key);
+        trace("DTMF " + key, "Collected digit " + key + ": " + entry.label + " → " + DEST_NAMES[entry.destination] + ".");
+        advance(1);
+        const dest = DESTINATIONS[entry.destination];
+        if (dest === "hours_location") { state.selfKind = "balance"; moveTo("hours_location", key); trace("SELF_SERVICE", "Balance lookup: the system reads the demo balance. No agent needed."); advance(T.selfService); complete("balance"); }
+        else if (QUEUES.includes(dest)) enterQueue(dest, key);
+        else { moveTo(dest, key); trace("SUBMENU", "Plays the support submenu and waits for one digit."); if (dest === "support_menu") complete("submenu_open"); }
+        return;
+      }
+      if (state.current === "support_menu") {
+        if (key === "0") { setPrompt("Support menu · repeated", promptFor("support_menu")[1]); logStep("Menu repeated", "0"); trace("REPEAT", "The caller pressed 0 to hear the support menu again."); armCollect(); return; }
+        if (key === "1") { trace("DTMF 1", "Collected digit 1: technical support → tech-support queue."); enterQueue("support_queue", "1"); }
+        else if (key === "2") { trace("DTMF 2", "Collected digit 2: hours and location (self-service)."); state.selfKind = "hours"; moveTo("hours_location", "2"); complete("submenu"); }
+        else if (key === "9") { trace("BACK", "The caller pressed 9 to go back to the main menu."); moveTo("menu", "9", "support_menu"); complete("submenu"); }
+        return;
+      }
+      if (QUEUES.includes(state.current)) {
+        if (key === "1") {
+          trace("DTMF 1", "Collected digit 1 in the queue: callback.");
+          trace("CALLBACK", "Callback booked at position " + state.position + ". The caller keeps their place and the platform calls back when an agent is nearly free.", "good");
+          moveTo("callback", "1"); complete("callback");
+          later(() => endCall("callback booked", "The inbound call ends; the callback is a separate outbound call later.", false, true), 2500);
+        } else if (key === "2") { trace("DTMF 2", "Collected digit 2 in the queue: voicemail."); goVoicemail("2"); }
+        return;
+      }
+      if (SELF.includes(state.selfKind)) {
+        if (key === "9") {
+          const back = state.selfKind === "hours" ? "support_menu" : "menu";
+          trace("BACK", "The caller pressed 9 to go back to the " + (back === "menu" ? "main menu" : "support menu") + ".");
+          state.selfKind = null;
+          moveTo(back, "9", "hours_location");
+        }
+      }
+    }
+
+    function goVoicemail(key) {
+      moveTo("voicemail", key);
+      trace("VOICEMAIL", "Records a message for the team to return later.", "good");
+      advance(T.record);
+      later(() => endCall("voicemail", "The caller leaves a message and hangs up.", false, true), 2500);
+    }
+
+    function noInput(auto) {
+      if (state.demoRunning || !collecting()) return;
+      if (auto) trace("TIMEOUT", "No digit arrived within " + T.timeout + " s.", "bad");
+      complete("noinput");
+      handleRetry("noinput");
     }
 
     function waitInQueue() {
-      if (!["billing_queue", "sales_queue", "support_queue"].includes(state.current)) return;
+      if (state.demoRunning || !QUEUES.includes(state.current)) return;
+      const q = state.current;
+      advance(T.holdStep);
       state.queueWaits += 1;
-      if (state.queueWaits === 1) {
-        setPrompt("Holding", "First wait complete — still holding in the queue.");
-        logStep("Wait 1: still holding");
-      } else {
-        const agent = state.current === "billing_queue" ? "billing_agents"
-          : state.current === "sales_queue" ? "sales_agents" : "tech_agents";
-        moveTo(agent);
+      if (state.position > 1) {
+        state.position -= 1;
+        setPrompt("Holding", "Still holding. You are now number " + state.position + " in line. Estimated wait about " + (state.position * EWT_PER_POSITION) + " seconds.");
+        logStep("Wait: moved up to position " + state.position);
+        trace("QUEUE_WAIT", "Moved up to position " + state.position + ". Hold treatment plays.", "wait");
+        return;
       }
+      offerToAgent(q);
+    }
+
+    function offerToAgent(q) {
+      const agent = AGENT_FOR[q];
+      const rona = $("agentsSel").value === "rona" && !state.ronaUsed;
+      trace("OFFERED", "An agent with the right skill is free. The call is offered and rings their phone.");
+      if (rona) {
+        state.ronaUsed = true;
+        advance(T.ronaRing);
+        trace("RONA", "Ring no answer: the agent did not pick up within " + T.ronaRing + " s. The call is taken back, that agent is made unavailable, and the call returns to the front of the queue.", "bad");
+        state.position = 1;
+        setPrompt("Agent did not answer", "The agent did not answer. You keep your place at the front of the line. Press Wait in queue again.");
+        logStep("RONA: back to front of queue");
+        complete("rona");
+        armCollect();
+        return;
+      }
+      advance(T.ringAgent);
+      const waited = Math.round(state.clock - state.queuedAt);
+      moveTo(agent);
+      const met = waited <= T.slTarget;
+      state.asaWait = waited; state.reachedAgent = true;
+      state.slMet = met;
+      trace("CONNECTED", "Agent answered after " + waited + " s in queue. Service level target " + T.slTarget + " s: " + (met ? "met" : "missed") + ".", met ? "good" : "bad");
+      complete("agent");
+    }
+
+    function endCall(outcome, why, handled, alreadyLogged) {
+      if (!state.current || state.current === "ended") return;
+      state.outcome = outcome;
+      state.clockOn = false;
+      state.collectStart = null;
+      moveTo("ended");
+      if (handled) { state.handled += 1; updateStats(); }
+      state.events.push("DISCONNECT");
+      trace("DISCONNECT", (why ? why + " " : "") + "Outcome: " + outcome + ". Call length " + fmt(state.clock).slice(2) + ". Handled count " + (handled ? "increased" : "unchanged") + ".", handled ? "good" : "");
+      updateKeypad();
+      recordCall(outcome, handled);
+    }
+
+    function hangUp(key, silent) {
+      if ((state.demoRunning && !silent) || !state.current || state.current === "ended") return;
+      const c = state.current;
+      if (AGENTS.includes(c)) { logStep("Caller hung up"); endCall("handled by agent", "", true); return; }
+      if (SELF.includes(state.selfKind)) { logStep("Caller hung up"); endCall("self-service", "The caller got the information without an agent (contained).", true); return; }
+      if (c === "callback") { endCall("callback booked", "", false, true); return; }
+      if (c === "voicemail") { endCall("voicemail", "", false, true); return; }
+      if (QUEUES.includes(c)) { logStep("Caller hung up"); trace("ABANDONED", "The caller hung up while waiting in the queue. Reports count this as an abandoned call.", "bad"); endCall("abandoned in queue", "", false); return; }
+      if (state.closedPrompt) { logStep("Caller hung up"); endCall("ended after closed message", "", false); return; }
+      logStep("Caller hung up");
+      endCall("ended in IVR", "The caller hung up before reaching an agent or finishing self-service.", false);
+    }
+
+    // ---------- Call records and KPIs ----------
+    let records = [];
+    try { const raw = localStorage.getItem("ivrLabRecords"); if (raw) records = JSON.parse(raw).slice(-200); } catch (e) { records = []; }
+    function saveRecords() { try { localStorage.setItem("ivrLabRecords", JSON.stringify(records)); } catch (e) { /* storage unavailable */ } }
+    function recordCall(outcome, handled) {
+      const rec = {
+        n: records.length + 1, scenario: scenarioLabel(), path: state.callPath.slice(), events: state.events.slice(),
+        outcome, handled: !!handled, length: Math.round(state.clock),
+        queued: state.queuedEver, queueWait: state.asaWait, slMet: state.reachedAgent ? !!state.slMet : null
+      };
+      records.push(rec); saveRecords(); renderRecords();
+      gradeMission(rec);
+    }
+    function pct(a, b) { return b ? Math.round(100 * a / b) + "%" : "–"; }
+    function renderRecords() {
+      const n = records.length;
+      const handled = records.filter(r => r.outcome === "handled by agent").length;
+      const contained = records.filter(r => r.outcome === "self-service").length;
+      const abandoned = records.filter(r => r.outcome === "abandoned in queue").length;
+      const queued = records.filter(r => r.queued).length;
+      const slMet = records.filter(r => r.queued && r.slMet === true).length;
+      const answered = records.filter(r => r.queueWait !== null && r.queueWait !== undefined);
+      const asa = answered.length ? Math.round(answered.reduce((a, r) => a + r.queueWait, 0) / answered.length) + " s" : "–";
+      const kpis = [["Calls", n], ["Handled by agent", pct(handled, n)], ["Contained (self-service)", pct(contained, n)], ["Abandoned in queue", pct(abandoned, n)], ["Service level ≤20 s", pct(slMet, queued)], ["ASA", asa]];
+      const box = $("kpis"); box.replaceChildren();
+      kpis.forEach(([k, v]) => { const d = document.createElement("div"); d.className = "stat"; const st = document.createElement("strong"); st.textContent = v; const sp = document.createElement("span"); sp.textContent = k; d.append(st, sp); box.appendChild(d); });
+      const body = $("cdrBody"); body.replaceChildren();
+      if (!n) { const tr = document.createElement("tr"); const td = document.createElement("td"); td.colSpan = 7; td.textContent = "No finished calls yet."; tr.appendChild(td); body.appendChild(tr); return; }
+      records.slice().reverse().forEach(r => {
+        const tr = document.createElement("tr");
+        const path = r.path.filter((x, i) => i === 0 || x !== r.path[i - 1]).join(" → ");
+        [String(r.n), r.scenario, path, r.outcome, fmt(r.length).slice(2), r.queueWait === null || r.queueWait === undefined ? "–" : r.queueWait + " s", r.slMet === null ? "–" : r.slMet ? "met" : "missed"].forEach(v => { const td = document.createElement("td"); td.textContent = v; tr.appendChild(td); });
+        body.appendChild(tr);
+      });
+    }
+    $("clearCdrBtn").addEventListener("click", () => { records = []; saveRecords(); renderRecords(); });
+    $("csvBtn").addEventListener("click", () => {
+      const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+      const rows = [["call", "scenario", "path", "outcome", "length_s", "queue_wait_s", "service_level"]].concat(records.map(r => [r.n, r.scenario, r.path.join(" > "), r.outcome, r.length, r.queueWait ?? "", r.slMet === null ? "" : r.slMet ? "met" : "missed"]));
+      const blob = new Blob([rows.map(r => r.map(q).join(",")).join("\n")], { type: "text/csv" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "ivr-call-records.csv";
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+
+    // ---------- DTMF tones (optional) ----------
+    const DTMF = { "1": [697, 1209], "2": [697, 1336], "3": [697, 1477], "4": [770, 1209], "5": [770, 1336], "6": [770, 1477], "7": [852, 1209], "8": [852, 1336], "9": [852, 1477], "*": [941, 1209], "0": [941, 1336], "#": [941, 1477] };
+    let audioCtx = null;
+    function tone(key) {
+      if (!$("soundOn").checked || !DTMF[key]) return;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const g = audioCtx.createGain(); g.gain.value = 0.06; g.connect(audioCtx.destination);
+        DTMF[key].forEach(f => { const o = audioCtx.createOscillator(); o.frequency.value = f; o.connect(g); o.start(); o.stop(audioCtx.currentTime + 0.15); });
+      } catch (e) { /* audio not available */ }
+    }
+
+    // ---------- No-input countdown ----------
+    function renderCountdown() {
+      const active = $("autoTimeout").checked && state.collectStart !== null && collecting() && !state.demoRunning;
+      if (!active) { $("countdownText").textContent = collecting() ? "No-input timer: off (use the No input button)" : "No-input timer: idle"; $("countdownBar").style.width = "0"; return; }
+      const left = Math.max(0, T.timeout - (state.clock - state.collectStart));
+      $("countdownText").textContent = "No input in " + Math.ceil(left) + " s of call time";
+      $("countdownBar").style.width = (100 * (1 - left / T.timeout)) + "%";
     }
 
     function reset() {
-      state.demoRunning = false;
-      state.current = null;
-      state.previous = null;
-      state.queueWaits = 0;
+      if (state.mission) { state.mission = null; lockScenario(false); const bar = $("missionBar"); bar.className = "mission-bar"; bar.textContent = "Mission stopped. Pick one below."; }
+      cancelTimers();
+      Object.assign(state, { demoRunning: false, current: null, selfKind: null, queueWaits: 0, tries: 0, clock: 0, clockOn: false, collectStart: null, buffered: null, outcome: null, closedPrompt: false });
       clearRoutes();
       callerPath.replaceChildren();
-      document.querySelectorAll(".node").forEach(node => node.classList.remove("current", "reachable"));
-      marker.style.left = "417px";
-      marker.style.top = "48px";
+      clearTrace();
+      Object.values(nodeEls).forEach(n => n.classList.remove("current"));
+      nodeEls.hours_location.textContent = "Balance lookup";
+      placeMarker(null);
+      renderClock();
       setPrompt("Softphone ready", "Press Start call to begin.");
+      showGlossary(null);
       updateKeypad();
+      $("demoBtn").disabled = false;
+    }
+
+    function updateKeypad() {
+      const open = !!state.current && state.current !== "ended" && !state.demoRunning && (collecting() || AGENTS.includes(state.current) || state.current === "incoming" || state.current === "welcome");
+      const valid = validKeys();
+      document.querySelectorAll(".key").forEach(button => {
+        button.disabled = !open;
+        button.classList.toggle("valid", open && valid.includes(button.dataset.key));
+        button.setAttribute("aria-label", !open ? button.dataset.key + " (no call collecting keys)" :
+          valid.includes(button.dataset.key) ? "Press " + button.dataset.key : "Press " + button.dataset.key + " (not offered here)");
+      });
+      waitBtn.disabled = !(QUEUES.includes(state.current) && !state.demoRunning);
+      noInputBtn.disabled = !(collecting() && !state.demoRunning);
+      hangupBtn.disabled = !(state.current && state.current !== "ended" && !state.demoRunning);
     }
 
     async function autoDemo() {
       if (state.demoRunning) return;
       reset();
-      document.getElementById("demoBtn").disabled = true;
+      $("demoBtn").disabled = true;
       startCall();
-      state.demoRunning = true;
-      await sleep(1200);
-      if (state.current !== "menu") return finishDemo();
-      pressKey("3");
-      await sleep(700);
-      waitInQueue();
-      await sleep(900);
-      waitInQueue();
-      await sleep(800);
-      moveTo("ended");
-      finishDemo();
+      const id = state.runId;
+      state.demoRunning = true; updateKeypad();
+      const step = async ms => { await sleep(ms / speed() * 2); return id === state.runId; };
+      const act = fn => { state.demoRunning = false; fn(); state.demoRunning = true; updateKeypad(); };
+      if (!(await step(1400)) || state.current !== "menu") return finishDemo(id);
+      act(() => pressKey("7"));
+      if (!(await step(1600))) return finishDemo(id);
+      act(() => pressKey("3"));
+      if (!(await step(1300))) return finishDemo(id);
+      act(() => pressKey("1"));
+      if (!(await step(1300))) return finishDemo(id);
+      act(() => waitInQueue());
+      if (!(await step(1300))) return finishDemo(id);
+      act(() => waitInQueue());
+      if (!(await step(1600))) return finishDemo(id);
+      act(() => hangUp());
+      finishDemo(id);
     }
-
-    function finishDemo() {
+    function finishDemo(id) {
       state.demoRunning = false;
-      document.getElementById("demoBtn").disabled = false;
+      $("demoBtn").disabled = false;
+      updateKeypad();
     }
 
-    document.querySelectorAll(".key").forEach(button => {
-      button.addEventListener("click", () => pressKey(button.dataset.key));
-    });
-    document.getElementById("startBtn").addEventListener("click", startCall);
-    document.getElementById("demoBtn").addEventListener("click", autoDemo);
-    document.getElementById("resetBtn").addEventListener("click", reset);
-    waitBtn.addEventListener("click", waitInQueue);
+    // ---------- Flow JSON editor ----------
+    function flowStatus(msg, ok) { const s = $("flowStatus"); s.textContent = msg; s.className = ok ? "ok" : "err"; }
+    function renderPreview() {
+      const box = $("flowPreview");
+      box.replaceChildren();
+      const h = document.createElement("h3"); h.textContent = "Active flow: " + flow.name + (state.customFlow ? " (your edit)" : "");
+      const ul = document.createElement("ul");
+      const add = t => { const li = document.createElement("li"); li.textContent = t; ul.appendChild(li); };
+      add("Greeting: " + flow.greeting);
+      flow.menu.forEach(m => add("Key " + m.key + ": " + m.label + " → " + DEST_NAMES[m.destination]));
+      add("Key 0: repeat the menu · Key *: end the call");
+      add("Tries allowed per menu (invalid or no input): " + flow.maxTries);
+      add("After the last failed try: " + (flow.afterMaxTries === "support_queue" ? "send to the tech-support queue" : "disconnect the call"));
+      add("Support menu: 1 tech support · 2 hours & location · 9 main menu");
+      add("In any queue: hold for an agent · 1 callback · 2 voicemail");
+      box.append(h, ul);
+    }
+    function renderMenuNode() {
+      $("menuSummary").textContent = flow.menu.map(m => m.key + " " + m.label.toLowerCase().split(",")[0]).join(" · ") + " · 0 repeat";
+    }
+    function validateFlow(obj) {
+      const errs = [];
+      if (!obj || typeof obj !== "object" || Array.isArray(obj)) return ["The JSON must be an object."];
+      const str = (k, max) => { if (typeof obj[k] !== "string" || !obj[k].trim()) errs.push('"' + k + '" must be a non-empty text string.'); else if (obj[k].length > max) errs.push('"' + k + '" is too long (max ' + max + " characters)."); };
+      str("name", 60); str("greeting", 220); str("menuPrompt", 300); str("balanceMessage", 200);
+      if (!Array.isArray(obj.menu) || obj.menu.length < 1 || obj.menu.length > 8) errs.push('"menu" must be a list of 1 to 8 options.');
+      else {
+        const seen = new Set();
+        obj.menu.forEach((m, i) => {
+          if (!m || typeof m !== "object") { errs.push("menu[" + i + "] must be an object."); return; }
+          if (typeof m.key !== "string" || !/^[1-9]$/.test(m.key)) errs.push("menu[" + i + '].key must be one digit "1"–"9" (0 is reserved for repeat).');
+          else if (seen.has(m.key)) errs.push("Key " + m.key + " is used twice in the menu."); else seen.add(m.key);
+          if (typeof m.label !== "string" || !m.label.trim() || m.label.length > 40) errs.push("menu[" + i + "].label must be text (1–40 characters).");
+          if (!Object.prototype.hasOwnProperty.call(DESTINATIONS, m.destination)) errs.push("menu[" + i + "].destination must be one of: " + Object.keys(DESTINATIONS).join(", ") + ".");
+        });
+      }
+      if (!Number.isInteger(obj.maxTries) || obj.maxTries < 1 || obj.maxTries > 5) errs.push('"maxTries" must be a whole number from 1 to 5.');
+      if (!["support_queue", "disconnect"].includes(obj.afterMaxTries)) errs.push('"afterMaxTries" must be "support_queue" or "disconnect".');
+      return errs;
+    }
+    function applyFlowObject(obj, custom) {
+      flow = {
+        name: obj.name.trim(), greeting: obj.greeting.trim(), menuPrompt: obj.menuPrompt.trim(),
+        balanceMessage: obj.balanceMessage.trim(),
+        menu: obj.menu.map(m => ({ key: m.key, label: m.label.trim(), destination: m.destination })),
+        maxTries: obj.maxTries, afterMaxTries: obj.afterMaxTries
+      };
+      state.customFlow = custom;
+      renderMenuNode(); renderPreview(); reset();
+      if (custom) complete("custom");
+    }
+    function applyFromEditor() {
+      let obj;
+      try { obj = JSON.parse($("flowJson").value); }
+      catch (e) { flowStatus("Could not read the JSON: " + e.message, false); return; }
+      const errs = validateFlow(obj);
+      if (errs.length) { flowStatus("Not applied. " + errs.join(" "), false); return; }
+      applyFlowObject(obj, JSON.stringify(obj) !== JSON.stringify(DEFAULT_FLOW));
+      flowStatus("Flow applied. Press Start call to try it.", true);
+    }
 
-    document.querySelectorAll(".node").forEach(node => {
-      node.addEventListener("click", () => {
-        if (state.demoRunning) return;
-        const target = node.dataset.node;
-        if (reachables().includes(target)) moveTo(target);
-      });
-      node.setAttribute("tabindex", "-1");
+    // ---------- Events ----------
+    document.querySelectorAll(".key").forEach(b => b.addEventListener("click", () => pressKey(b.dataset.key)));
+    $("startBtn").addEventListener("click", startCall);
+    $("demoBtn").addEventListener("click", autoDemo);
+    $("resetBtn").addEventListener("click", reset);
+    waitBtn.addEventListener("click", waitInQueue);
+    noInputBtn.addEventListener("click", () => noInput(false));
+    hangupBtn.addEventListener("click", hangUp);
+    $("applyFlow").addEventListener("click", applyFromEditor);
+    $("resetFlow").addEventListener("click", () => {
+      $("flowJson").value = JSON.stringify(DEFAULT_FLOW, null, 2);
+      applyFlowObject(DEFAULT_FLOW, false);
+      flowStatus("Sample flow restored.", true);
+    });
+    $("downloadFlow").addEventListener("click", () => {
+      const blob = new Blob([$("flowJson").value], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = "ivr-flow.json";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+    $("loadFlow").addEventListener("change", ev => {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      if (file.size > 20000) { flowStatus("That file is too large for a flow (max 20 KB).", false); return; }
+      const reader = new FileReader();
+      reader.onload = () => { $("flowJson").value = String(reader.result); applyFromEditor(); };
+      reader.onerror = () => flowStatus("Could not read that file.", false);
+      reader.readAsText(file);
+      ev.target.value = "";
+    });
+
+    // Map boxes are display only: clicking them must not skip steps. Clicking explains the step instead.
+    Object.values(nodeEls).forEach(node => {
+      node.removeAttribute("tabindex");
+      node.removeAttribute("role");
+      const explain = () => {
+        const n = node.dataset.node;
+        const key = n === "hours_location" ? (node.textContent.includes("Hours") ? "hours" : node.textContent.includes("Closed") ? "closed" : "balance") : n;
+        showGlossary(key);
+      };
+      node.addEventListener("click", explain);
+      node.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); explain(); } });
     });
 
     document.addEventListener("keydown", event => {
-      if (event.repeat) return;
-      if (/^[0-9*#]$/.test(event.key)) {
-        event.preventDefault();
-        pressKey(event.key);
-      }
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      const t = event.target;
+      if (t && (t.tagName === "TEXTAREA" || t.tagName === "INPUT" || t.tagName === "SELECT")) return;
+      if (/^[0-9*#]$/.test(event.key)) { event.preventDefault(); pressKey(event.key); }
     });
 
     function fitMap() {
-      const card = document.querySelector(".map-card");
-      const map = document.getElementById("map");
-      map.style.transform = "";
-      card.style.height = "";
-      if (window.innerWidth <= 820) {
-        const scale = Math.min(1, (card.clientWidth - 24) / 720);
-        map.style.transform = `scale(${scale})`;
-        card.style.height = (596 * scale + 24) + "px";
-        card.style.minHeight = "0";
-      } else {
-        card.style.minHeight = "";
-      }
+      const scroll = $("mapScroll"), sizer = $("mapSizer"), map = $("map");
+      const avail = scroll.clientWidth;
+      let scale = 1;
+      if (avail < 720) scale = Math.min(1, Math.max(avail / 720, 0.8));
+      map.style.transform = scale < 1 ? "scale(" + scale + ")" : "";
+      sizer.style.width = (720 * scale) + "px";
+      sizer.style.height = (596 * scale) + "px";
     }
     window.addEventListener("resize", fitMap);
-    fitMap();
 
+    $("flowJson").value = JSON.stringify(DEFAULT_FLOW, null, 2);
+    renderExercises();
+    renderMenuNode();
+    renderPreview();
+    fitMap();
     reset();
+    renderRecords();
+    renderCountdown();
+    state.lastTick = performance.now();
+
+    window.ivrLab = { get state() { return { current: state.current, selfKind: state.selfKind, calls: state.calls, handled: state.handled, tries: state.tries, clock: state.clock, outcome: state.outcome, demoRunning: state.demoRunning, closed: state.closedPrompt }; }, get flow() { return flow; } };
+  })();
   </script>
 </body>
 </html>
